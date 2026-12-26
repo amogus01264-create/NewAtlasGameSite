@@ -76,7 +76,7 @@ export function formatDuration(seconds: number): string {
 async function safeFetchApiJson<T>(url: string): Promise<{ ok: boolean; status: number; data: T | null }> {
   try {
     const res = await fetch(url, {
-      credentials: 'include',
+      credentials: 'same-origin',
       headers: { Accept: 'application/json' },
     });
     const text = await res.text();
