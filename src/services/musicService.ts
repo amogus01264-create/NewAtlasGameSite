@@ -73,11 +73,17 @@ export function formatDuration(seconds: number): string {
  * Prevents "Unexpected token '<', '<!doctype '... is not valid JSON" when running behind
  * auth cookie-check redirects, about:blank wrappers, or static SPA hosting.
  */
-async function safeFetchApiJson<T>(url: string): Promise<{ ok: boolean; status: number; data: T | null }> {
+async function safeFetchApiJson<T>(
+  url: string,
+  timeoutMs = 6000
+): Promise<{ ok: boolean; status: number; data: T | null }> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const res = await fetch(url, {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
+      signal: controller?.signal,
     });
     const text = await res.text();
     const trimmed = text.trim();
@@ -88,6 +94,8 @@ async function safeFetchApiJson<T>(url: string): Promise<{ ok: boolean; status: 
     return { ok: res.ok, status: res.status, data: parsed };
   } catch {
     return { ok: false, status: 0, data: null };
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
   }
 }
 
@@ -534,18 +542,39 @@ function normClientMusicStr(s: string): string {
     .trim();
 }
 
+type ResolvedStreamResult = {
+  playbackType: 'audio' | 'youtube' | 'preview';
+  streamUrl?: string;
+  playbackId?: string;
+  durationSec?: number;
+};
+
+const resolvedStreamClientCache = new Map<string, { at: number; value: ResolvedStreamResult }>();
+
 export async function resolveFullStream(
   title: string,
   artist: string,
   expectedDurationSec = 0,
   excludeYtIds: string[] = [],
   skipYoutube = false
-): Promise<{
-  playbackType: 'audio' | 'youtube' | 'preview';
-  streamUrl?: string;
-  playbackId?: string;
-  durationSec?: number;
-}> {
+): Promise<ResolvedStreamResult> {
+  const cacheKey = `${normClientMusicStr(title)}|${normClientMusicStr(artist)}|${Math.round(expectedDurationSec)}|${excludeYtIds.slice().sort().join(',')}|${skipYoutube ? '1' : '0'}`;
+  const cached = resolvedStreamClientCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < 1800_000) {
+    return cached.value;
+  }
+
+  const remember = (value: ResolvedStreamResult) => {
+    if (value.playbackType !== 'preview') {
+      if (resolvedStreamClientCache.size >= 150) {
+        const oldestKey = resolvedStreamClientCache.keys().next().value;
+        if (oldestKey) resolvedStreamClientCache.delete(oldestKey);
+      }
+      resolvedStreamClientCache.set(cacheKey, { at: Date.now(), value });
+    }
+    return value;
+  };
+
   const params = new URLSearchParams({
     title,
     artist,
@@ -553,15 +582,13 @@ export async function resolveFullStream(
     ...(excludeYtIds.length > 0 ? { excludeIds: excludeYtIds.join(',') } : {}),
     ...(skipYoutube ? { skipYoutube: '1' } : {}),
   });
-  const api = await safeFetchApiJson<{
-    playbackType: 'audio' | 'youtube' | 'preview';
-    streamUrl?: string;
-    playbackId?: string;
-    durationSec?: number;
-  }>(`/api/music/resolve-stream?${params.toString()}`);
+  const api = await safeFetchApiJson<ResolvedStreamResult>(
+    `/api/music/resolve-stream?${params.toString()}`,
+    5000
+  );
 
   if (api.ok && api.data) {
-    return api.data;
+    return remember(api.data);
   }
 
   // Client fallback: match on Audius strictly (never return an unrelated track)

@@ -14,7 +14,7 @@ import {
   CatalogSourceSummary,
   UnifiedCatalogItem,
 } from './types';
-import { fetchAllGameCatalogs } from './services/catalogService';
+import { fetchAllGameCatalogs, buildDeduplicatedAllGames } from './services/catalogService';
 import amethystCrystalBg from './assets/images/amethyst_crystal_bg_1798177361270.jpg';
 import { sounds } from './services/soundEffects';
 import { HeaderNav } from './components/HeaderNav';
@@ -31,6 +31,7 @@ import { FriendBrowserModal } from './components/FriendBrowserModal';
 import { GameRunnerModal } from './components/GameRunnerModal';
 import { SettingsModal } from './components/SettingsModal';
 import { TabCloakModal } from './components/TabCloakModal';
+import { DownloadLiteModal } from './components/DownloadLiteModal';
 import { AboutBlankPromptModal } from './components/AboutBlankPromptModal';
 import { ProjectSafetyModal } from './components/ProjectSafetyModal';
 import { StartStreamModal } from './components/StartStreamModal';
@@ -155,6 +156,7 @@ export default function App() {
   const [friendBrowserOpen, setFriendBrowserOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tabCloakOpen, setTabCloakOpen] = useState(false);
+  const [downloadLiteOpen, setDownloadLiteOpen] = useState(false);
   const [startStreamOpen, setStartStreamOpen] = useState(false);
   const [streamGameTarget, setStreamGameTarget] = useState<CustomGame | null>(null);
   const [watchingStream, setWatchingStream] = useState<LiveStream | null>(null);
@@ -273,6 +275,11 @@ export default function App() {
       return PRESET_GAMES;
     }
   });
+
+  const allExportableGames = useMemo(
+    () => buildDeduplicatedAllGames(games, catalogItems),
+    [games, catalogItems]
+  );
 
   // Account-scoped friends list: Solves "when changing accounts, your friends carry over"
   const [friends, setFriends] = useState<Friend[]>(() => {
@@ -908,6 +915,7 @@ export default function App() {
           }
         }}
         onOpenTabCloak={() => setTabCloakOpen(true)}
+        onOpenDownloadLite={() => setDownloadLiteOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenStartStream={() => handleOpenStartStream(activeGame || null)}
         activeStreamsCount={activeStreams.length}
@@ -1316,6 +1324,12 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <DownloadLiteModal
+        isOpen={downloadLiteOpen}
+        onClose={() => setDownloadLiteOpen(false)}
+        allGames={allExportableGames}
+      />
 
       {/* Persistent Background Music Engine & Bottom Bar */}
       <MusicPlaybackHost

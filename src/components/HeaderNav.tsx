@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Link2,
   Check,
+  Download,
 } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { CLOAK_PRESETS } from '../services/tabCloak';
@@ -33,6 +34,7 @@ interface HeaderNavProps {
   onOpenAddGame: () => void;
   onOpenAddFriend: () => void;
   onOpenTabCloak: () => void;
+  onOpenDownloadLite?: () => void;
   onOpenSettings: () => void;
   onOpenStartStream?: () => void;
   activeStreamsCount?: number;
@@ -52,6 +54,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   onOpenAddGame,
   onOpenAddFriend,
   onOpenTabCloak,
+  onOpenDownloadLite,
   onOpenSettings,
   onOpenStartStream,
   activeStreamsCount = 0,
@@ -299,6 +302,22 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                     : 'Copy data: Link'}
             </span>
           </button>
+
+          {/* Download Lite HTML Button */}
+          {onOpenDownloadLite && (
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playSelect();
+                onOpenDownloadLite();
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 bg-[#1c152e] hover:bg-[#281e40] border-[#34274f] text-purple-200"
+              title="Download a stripped-down Amethyst Lite HTML file with only your chosen games"
+            >
+              <Download className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+              <span className="hidden lg:inline">Download HTML</span>
+            </button>
+          )}
 
           {/* Panic / Stealth Button */}
           <button
