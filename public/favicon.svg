@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="shardMainLight" x1="20" y1="6" x2="42" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3e8ff" />
+      <stop offset="35%" stop-color="#c084fc" />
+      <stop offset="75%" stop-color="#9333ea" />
+      <stop offset="100%" stop-color="#4c1d95" />
+    </linearGradient>
+    <linearGradient id="shardMainDark" x1="34" y1="8" x2="46" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a855f7" />
+      <stop offset="55%" stop-color="#7e22ce" />
+      <stop offset="100%" stop-color="#3b0764" />
+    </linearGradient>
+    <linearGradient id="shardLeft" x1="6" y1="22" x2="28" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e9d5ff" />
+      <stop offset="45%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#581c87" />
+    </linearGradient>
+    <linearGradient id="shardRight" x1="56" y1="20" x2="38" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d8b4fe" />
+      <stop offset="50%" stop-color="#9333ea" />
+      <stop offset="100%" stop-color="#3b0764" />
+    </linearGradient>
+    <linearGradient id="baseCluster" x1="12" y1="46" x2="52" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#581c87" />
+      <stop offset="100%" stop-color="#1e0a3c" />
+    </linearGradient>
+  </defs>
+
+  <!-- Left shard -->
+  <polygon points="10,22 24,30 28,54 14,56 8,36" fill="url(#shardLeft)" />
+  <polygon points="10,22 18,32 14,56 8,36" fill="#f3e8ff" fill-opacity="0.38" />
+  <polygon points="10,22 24,30 18,32" fill="#ffffff" fill-opacity="0.55" />
+
+  <!-- Right shard -->
+  <polygon points="54,20 57,36 49,56 36,54 41,30" fill="url(#shardRight)" />
+  <polygon points="54,20 47,33 49,56 57,36" fill="#2e1065" fill-opacity="0.4" />
+  <polygon points="54,20 41,30 47,33" fill="#f3e8ff" fill-opacity="0.55" />
+
+  <!-- Center main amethyst shard -->
+  <polygon points="32,4 44,21 41,56 23,56 20,21" fill="url(#shardMainDark)" />
+  <polygon points="32,4 32,56 23,56 20,21" fill="url(#shardMainLight)" />
+  <polygon points="32,4 38,20 32,24 26,20" fill="#ffffff" fill-opacity="0.65" />
+  <polygon points="20,21 26,20 32,24 23,56" fill="#ede9fe" fill-opacity="0.22" />
+  <polygon points="44,21 38,20 32,24 41,56" fill="#3b0764" fill-opacity="0.35" />
+
+  <!-- Small front accent shard -->
+  <polygon points="22,36 29,44 27,59 16,58 15,47" fill="#c084fc" />
+  <polygon points="22,36 22,46 16,58 15,47" fill="#faf5ff" fill-opacity="0.55" />
+  <polygon points="22,36 29,44 27,59 22,46" fill="#581c87" fill-opacity="0.5" />
+
+  <!-- Crystal cluster base facet -->
+  <polygon points="12,55 24,52 40,52 52,55 44,60 20,60" fill="url(#baseCluster)" />
+
+  <!-- Subtle crisp outer glint -->
+  <polygon points="32,4 35,12 32,14 29,12" fill="#ffffff" fill-opacity="0.85" />
+</svg>

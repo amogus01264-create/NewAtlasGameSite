@@ -261,7 +261,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* Quick Preset Buttons */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               {[
-                { id: 'none' as const, label: 'Default', icon: '/favicon.ico' },
+                { id: 'none' as const, label: 'Default', icon: '/favicon.svg' },
                 { id: 'classroom' as const, label: 'Classroom', icon: 'https://ssl.gstatic.com/classroom/favicon.png' },
                 { id: 'drive' as const, label: 'Google Drive', icon: 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png' },
                 { id: 'docs' as const, label: 'Google Docs', icon: 'https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico' },

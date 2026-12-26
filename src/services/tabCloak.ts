@@ -29,7 +29,7 @@ export const CLOAK_PRESETS: PresetInfo[] = [
     id: 'none',
     label: 'Amethyst Default (No Cloak)',
     title: 'Amethyst - Games, Music & Live Streams',
-    iconUrl: '/favicon.ico',
+    iconUrl: '/favicon.svg',
     badge: 'Original',
   },
   {
@@ -129,8 +129,16 @@ export function setFavicon(url: string): void {
     link.rel = 'shortcut icon';
     document.head.appendChild(link);
   }
-  link.type = 'image/x-icon';
-  link.href = url || '/favicon.ico';
+  const targetUrl = url || '/favicon.svg';
+  const lower = targetUrl.toLowerCase().split('?')[0];
+  if (lower.endsWith('.svg') || targetUrl.startsWith('data:image/svg+xml')) {
+    link.type = 'image/svg+xml';
+  } else if (lower.endsWith('.png') || targetUrl.startsWith('data:image/png')) {
+    link.type = 'image/png';
+  } else {
+    link.type = 'image/x-icon';
+  }
+  link.href = targetUrl;
 }
 
 export function applyTabCloak(config: TabCloakConfig): void {
@@ -138,7 +146,7 @@ export function applyTabCloak(config: TabCloakConfig): void {
 
   if (config.preset === 'none') {
     document.title = 'Amethyst - Games, Music & Live Streams';
-    setFavicon('/favicon.ico');
+    setFavicon('/favicon.svg');
     return;
   }
 

@@ -95,8 +95,8 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
       : activePresetInfo?.title || 'Amethyst - Games, Music & Live Streams';
   const previewIcon =
     selectedPreset === 'custom'
-      ? customIcon || '/favicon.ico'
-      : activePresetInfo?.iconUrl || '/favicon.ico';
+      ? customIcon || '/favicon.svg'
+      : activePresetInfo?.iconUrl || '/favicon.svg';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
@@ -147,7 +147,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
                 alt=""
                 className="w-3.5 h-3.5 object-contain"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/favicon.ico';
+                  (e.target as HTMLImageElement).src = '/favicon.svg';
                 }}
               />
             </div>
