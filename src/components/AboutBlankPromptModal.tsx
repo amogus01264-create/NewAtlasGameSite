@@ -39,20 +39,20 @@ export const AboutBlankPromptModal: React.FC<AboutBlankPromptModalProps> = ({ on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-[#141824] border border-[#2b3144] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="relative w-full max-w-md bg-[#161024] border border-[#32254c] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         {/* Top glow accent */}
-        <div className="h-1 w-full bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500" />
+        <div className="h-1 w-full bg-gradient-to-r from-purple-500 via-violet-500 to-indigo-500" />
 
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#1a2030] border-b border-[#2b3144]">
+        <div className="flex items-center justify-between px-6 py-4 bg-[#1e1630] border-b border-[#32254c]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <div className="w-8 h-8 rounded-lg bg-purple-950/10 border border-purple-500/30 flex items-center justify-center text-purple-300">
               <ExternalLink className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
                 <span>Launch in about:blank?</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 uppercase">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-950/20 text-purple-300 border border-purple-500/30 uppercase">
                   Stealth
                 </span>
               </h2>
@@ -61,7 +61,7 @@ export const AboutBlankPromptModal: React.FC<AboutBlankPromptModalProps> = ({ on
 
           <button
             onClick={handleDismiss}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#252c40] hover:bg-[#303a54] transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#281e40] hover:bg-[#303a54] transition-colors cursor-pointer"
             title="Continue in this tab"
           >
             <X className="w-4 h-4" />
@@ -71,13 +71,13 @@ export const AboutBlankPromptModal: React.FC<AboutBlankPromptModalProps> = ({ on
         {/* Modal Body */}
         <div className="p-6 space-y-4">
           <p className="text-xs text-slate-300 leading-relaxed">
-            Would you like to open Atlas in an <code className="text-cyan-300 bg-cyan-950/60 px-1 py-0.5 rounded text-[11px] font-mono">about:blank</code> window with the tab title set to <strong className="text-white">&ldquo;New Tab&rdquo;</strong>?
+            Would you like to open Amethyst in an <code className="text-purple-300 bg-purple-950/60 px-1 py-0.5 rounded text-[11px] font-mono">about:blank</code> window with the tab title set to <strong className="text-white">&ldquo;New Tab&rdquo;</strong>?
           </p>
 
           {/* Feature preview box */}
           <div className="p-3.5 bg-[#0f1420] rounded-xl border border-slate-700/70 space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-              <Shield className="w-3.5 h-3.5 text-cyan-400" />
+              <Shield className="w-3.5 h-3.5 text-purple-300" />
               <span>Session Disguise Features:</span>
             </div>
             <ul className="text-[11px] text-slate-400 space-y-1.5 pl-5 list-disc">
@@ -127,14 +127,14 @@ export const AboutBlankPromptModal: React.FC<AboutBlankPromptModalProps> = ({ on
               type="checkbox"
               checked={dontAskAgain}
               onChange={(e) => setDontAskAgain(e.target.checked)}
-              className="w-4 h-4 rounded bg-[#1b2234] border-slate-600 text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+              className="w-4 h-4 rounded bg-[#1e1632] border-slate-600 text-purple-300 focus:ring-0 focus:ring-offset-0 cursor-pointer"
             />
             <span>Don&apos;t ask me again on launch</span>
           </label>
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 bg-[#1a2030] border-t border-[#2b3144]">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 bg-[#1e1630] border-t border-[#32254c]">
           <button
             type="button"
             onClick={handleDismiss}
@@ -146,7 +146,7 @@ export const AboutBlankPromptModal: React.FC<AboutBlankPromptModalProps> = ({ on
           <button
             type="button"
             onClick={handleLaunch}
-            className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 shadow-lg shadow-cyan-900/40 rounded-xl transition-all cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-500 hover:to-violet-500 shadow-lg shadow-purple-950/40 rounded-xl transition-all cursor-pointer"
           >
             <span>Launch in about:blank</span>
             <ArrowRight className="w-3.5 h-3.5" />

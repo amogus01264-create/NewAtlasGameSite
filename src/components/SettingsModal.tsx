@@ -71,7 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setUploadSuccess(
         userProfile.isGuest
           ? 'Profile picture updated for this session!'
-          : 'Custom profile picture saved & synced to Atlas!'
+          : 'Custom profile picture saved & synced to Amethyst!'
       );
       sounds.playSelect();
     } catch (err: any) {
@@ -100,13 +100,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
-      <div className="relative w-full max-w-lg bg-[#141824] border border-[#2b3144] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="relative w-full max-w-lg bg-[#161024] border border-[#32254c] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#1a2030] border-b border-[#2b3144]">
+        <div className="flex items-center justify-between px-6 py-4 bg-[#1e1630] border-b border-[#32254c]">
           <div className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-cyan-400" />
+            <Settings className="w-5 h-5 text-purple-300" />
             <h2 className="text-lg font-black text-white uppercase tracking-wider">
-              Atlas Settings
+              Amethyst Settings
             </h2>
           </div>
           <button
@@ -114,7 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               sounds.playBack();
               onClose();
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#252c40] hover:bg-[#303a54]"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#281e40] hover:bg-[#303a54]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -123,7 +123,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Content */}
         <div className="p-6 space-y-5 overflow-y-auto max-h-[80vh]">
           {/* Profile Picture Upload & Gamertag */}
-          <div className="p-4 bg-[#1b2234] rounded-xl border border-slate-700/60 space-y-4">
+          <div className="p-4 bg-[#1e1632] rounded-xl border border-slate-700/60 space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
                 Custom Profile Picture
@@ -155,9 +155,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       className="flex items-center gap-1.5 py-1.5 px-3 bg-[#252d40] hover:bg-[#313c54] disabled:opacity-60 text-slate-200 text-xs font-bold rounded-lg border border-slate-600 transition-colors cursor-pointer"
                     >
                       {isUploadingPic ? (
-                        <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 text-purple-300 animate-spin" />
                       ) : (
-                        <Upload className="w-3.5 h-3.5 text-cyan-400" />
+                        <Upload className="w-3.5 h-3.5 text-purple-300" />
                       )}
                       <span>{isUploadingPic ? 'Saving Image...' : 'Upload New Custom Image'}</span>
                     </button>
@@ -196,7 +196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <form onSubmit={handleSaveGamertag} className="pt-2 border-t border-slate-700/60">
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Atlas Gamertag
+                  Amethyst Gamertag
                 </label>
                 {!userProfile.isGuest && (
                   <span className="text-[10px] text-slate-400">
@@ -213,13 +213,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => setGamertag(e.target.value)}
                     disabled={!userProfile.isGuest}
                     maxLength={18}
-                    className="w-full bg-[#141a28] disabled:opacity-70 text-white text-sm font-bold pl-9 pr-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-[#00A2FF]"
+                    className="w-full bg-[#141a28] disabled:opacity-70 text-white text-sm font-bold pl-9 pr-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-[#8b5cf6]"
                   />
                 </div>
                 {userProfile.isGuest && (
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-[#00A2FF] hover:bg-blue-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
                   >
                     Save
                   </button>
@@ -229,11 +229,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Tab Cloaker Disguise */}
-          <div className="p-4 bg-[#1b2234] rounded-xl border border-slate-700/60 space-y-3">
+          <div className="p-4 bg-[#1e1632] rounded-xl border border-slate-700/60 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-bold text-white flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-cyan-400" />
+                  <Shield className="w-4 h-4 text-purple-300" />
                   <span>Tab Cloaker & Disguise</span>
                   {cloakConfig.preset !== 'none' && (
                     <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-1.5 py-0.5 rounded font-bold uppercase">
@@ -251,7 +251,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   sounds.playSelect();
                   onOpenFullCloak();
                 }}
-                className="text-xs text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                className="text-xs text-purple-300 hover:text-purple-300 font-bold flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <span>Customize</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -280,15 +280,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                     className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-cyan-950/50 border-cyan-500 text-white shadow-sm ring-1 ring-cyan-500/40'
-                        : 'bg-[#151a28] hover:bg-[#1e2538] border-slate-700/80 text-slate-300'
+                        ? 'bg-purple-950/50 border-purple-500 text-white shadow-sm ring-1 ring-purple-500/40'
+                        : 'bg-[#151a28] hover:bg-[#221938] border-slate-700/80 text-slate-300'
                     }`}
                   >
                     <div className="w-4 h-4 shrink-0 flex items-center justify-center">
                       <img src={item.icon} alt="" className="w-3.5 h-3.5 object-contain" />
                     </div>
                     <span className="truncate">{item.label}</span>
-                    {isActive && <Check className="w-3 h-3 text-cyan-400 ml-auto shrink-0" />}
+                    {isActive && <Check className="w-3 h-3 text-purple-300 ml-auto shrink-0" />}
                   </button>
                 );
               })}
@@ -296,7 +296,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Sound Preferences */}
-          <div className="flex items-center justify-between p-4 bg-[#1b2234] rounded-xl border border-slate-700/60">
+          <div className="flex items-center justify-between p-4 bg-[#1e1632] rounded-xl border border-slate-700/60">
             <div>
               <div className="text-sm font-bold text-slate-200">
                 System Audio & Chimes
@@ -320,7 +320,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Clear Custom Games Only */}
-          <div className="p-4 bg-[#1b2234] rounded-xl border border-slate-700/60 flex items-center justify-between">
+          <div className="p-4 bg-[#1e1632] rounded-xl border border-slate-700/60 flex items-center justify-between">
             <div>
               <div className="text-sm font-bold text-white">Clear Custom Games</div>
               <div className="text-xs text-slate-400">
@@ -342,7 +342,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Reset All Stored Data */}
-          <div className="p-4 bg-[#1b2234] rounded-xl border border-slate-700/60 flex items-center justify-between">
+          <div className="p-4 bg-[#1e1632] rounded-xl border border-slate-700/60 flex items-center justify-between">
             <div>
               <div className="text-sm font-bold text-white">Reset Stored Data</div>
               <div className="text-xs text-slate-400">
@@ -375,7 +375,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </span>
                   </div>
                   <div className="text-xs text-slate-400 mt-0.5">
-                    Permanently delete account <strong className="text-slate-200">@{userProfile.gamertag}</strong> from the Atlas cloud network, remove all friends, and wipe saved login data.
+                    Permanently delete account <strong className="text-slate-200">@{userProfile.gamertag}</strong> from the Amethyst cloud network, remove all friends, and wipe saved login data.
                   </div>
                 </div>
 
@@ -456,7 +456,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Footer note */}
           <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            <span>Atlas Gaming Network · Sandboxed Storage</span>
+            <span>Amethyst Gaming Network · Sandboxed Storage</span>
           </div>
         </div>
       </div>

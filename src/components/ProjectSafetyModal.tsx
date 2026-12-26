@@ -11,7 +11,7 @@ export const ProjectSafetyModal: React.FC<ProjectSafetyModalProps> = ({ onClose 
 
   const currentUrl = typeof window !== 'undefined' ? window.location.origin : 'https://atlas-arcade.run.app';
 
-  const teacherEmailTemplate = `Subject: Website Whitelist Request: Atlas Arcade (Student Web Project)
+  const teacherEmailTemplate = `Subject: Website Whitelist Request: Amethyst (Student Web Project)
 
 Dear IT Administrator / Tech Department,
 
@@ -40,7 +40,7 @@ Thank you!`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn select-none">
-      <div className="bg-[#121622] border border-[#2d3750] w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-left">
+      <div className="bg-[#140f21] border border-[#2d3750] w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-left">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#242b3c] bg-[#161c2c]">
           <div className="flex items-center gap-3">
@@ -74,11 +74,11 @@ Thank you!`;
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-6 text-sm text-slate-300">
           {/* Why Sites Get Flagged Notice */}
-          <div className="p-4 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-cyan-200">
+          <div className="p-4 rounded-xl bg-purple-950/30 border border-purple-500/40 text-purple-300">
             <div className="flex items-start gap-3">
-              <Info className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+              <Info className="w-5 h-5 text-purple-300 shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-300">
                   Why School Filters (GoGuardian / Securly) Flag New Sites
                 </h3>
                 <p className="text-xs text-slate-300 mt-1 leading-relaxed">
@@ -166,7 +166,7 @@ Thank you!`;
         <div className="px-6 py-3.5 border-t border-[#242b3c] bg-[#141826] flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <Lock className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Atlas Project Safety Protocol</span>
+            <span>Amethyst Project Safety Protocol</span>
           </div>
 
           <button
@@ -174,7 +174,7 @@ Thank you!`;
               sounds.playSelect();
               onClose();
             }}
-            className="px-4 py-1.5 bg-[#00A2FF] hover:bg-[#0090e3] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+            className="px-4 py-1.5 bg-[#8b5cf6] hover:bg-[#0090e3] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
           >
             Close
           </button>

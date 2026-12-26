@@ -3059,6 +3059,1110 @@ async function startServer() {
     }
   });
 
+  // ============================================================================
+  // AMETHYST MULTI-SOURCE GAME CATALOG & ALLOWLISTED PROXIES (/api/catalog/*)
+  // Sources: Truffled, GN-Math, Selenite, 3kh0
+  // ============================================================================
+  type CatalogSourceId = 'truffled' | 'gnmath' | 'selenite' | '3kh0';
+
+  const CATALOG_CACHE_TTL_MS = 20 * 60 * 1000;
+  const TRUFFLED_ORIGIN = 'https://truffled.lol';
+  const TRUFFLED_CATALOG_URL = `${TRUFFLED_ORIGIN}/js/json/g.json`;
+  const GNMATH_CATALOG_URL = 'https://gn-math.github.io/assets/zones.json';
+  const GNMATH_CATALOG_FALLBACK_URL = 'https://raw.githack.com/gn-math/assets/main/zones.json';
+  const GNMATH_COVER_BASE = 'https://raw.githubusercontent.com/gn-math/covers/main';
+  const GNMATH_HTML_BASE = 'https://gn-math.github.io/html';
+  const SELENITE_CATALOG_URL = 'https://raw.githubusercontent.com/selenite-cc/selenite-old/main/games.json';
+  const SELENITE_PAGES_BASE = 'https://selenite-cc.github.io/selenite-old';
+  const THREEKH0_CATALOG_URL = 'https://raw.githubusercontent.com/3kh0/3kh0-lite/main/config/games.json';
+  const THREEKH0_PAGES_BASE = 'https://3kh0.github.io';
+
+  const SOURCE_LABELS: Record<CatalogSourceId, string> = {
+    truffled: 'Truffled',
+    gnmath: 'GN-Math',
+    selenite: 'Selenite',
+    '3kh0': '3kh0',
+  };
+
+  const TRUFFLED_POPULAR_NAMES = new Set([
+    'geometry dash, webport',
+    '60 seconds, webport',
+    'retro bowl',
+    'brotato paws and claws, webport',
+    'balatro, webport',
+    'balatro modded, webport',
+    'hollow knight, webport',
+    'undertale',
+    'ultrakill, webport',
+    'cuphead, webport',
+    '1v1.lol',
+    '2048',
+    '10 minutes till dawn',
+    '20 minutes till dawn',
+    'slope',
+    'minecraft',
+    'fnaf',
+    'drift boss',
+    'bitlife',
+    'cookie clicker',
+    'subwaysurfers',
+    'subway surfers',
+    'the binding of issac: rebirth, webport',
+    'ovo',
+    'bowmasters',
+    'basket random',
+    'drive mad',
+    'bitlife',
+    'tunnel rush',
+  ]);
+
+  interface UnifiedCatalogItem {
+    id: string;
+    name: string;
+    url: string;
+    proxyPath?: string;
+    thumbnail: string;
+    thumbnailProxyUrl: string;
+    frameType: 'iframe' | 'unity' | 'proxy';
+    source: CatalogSourceId;
+    sourceName: string;
+    category: string;
+    tags: string[];
+    altNames: string[];
+    genre: string;
+    isExternal: boolean;
+    isWebport: boolean;
+    jspi: boolean;
+    popular: boolean;
+    launchMode: 'direct' | 'proxy';
+  }
+
+  interface CatalogSourceCache {
+    items: UnifiedCatalogItem[];
+    updatedAt: number;
+  }
+
+  const catalogSourceCaches = new Map<CatalogSourceId, CatalogSourceCache>();
+
+  const MIME_BY_EXT: Record<string, string> = {
+    '.html': 'text/html; charset=utf-8',
+    '.htm': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.wasm': 'application/wasm',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.ico': 'image/x-icon',
+    '.avif': 'image/avif',
+    '.mp3': 'audio/mpeg',
+    '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav',
+    '.mp4': 'video/mp4',
+    '.woff2': 'font/woff2',
+    '.woff': 'font/woff',
+    '.ttf': 'font/ttf',
+    '.unityweb': 'application/octet-stream',
+    '.data': 'application/octet-stream',
+    '.bin': 'application/octet-stream',
+  };
+
+  function guessMimeType(pathname: string, upstreamCt: string): string {
+    const ext = path.extname(pathname.split('?')[0]).toLowerCase();
+    const cleanUpstream = (upstreamCt || '').toLowerCase();
+    if (!cleanUpstream || cleanUpstream.startsWith('text/plain') || cleanUpstream === 'application/octet-stream') {
+      if (MIME_BY_EXT[ext]) return MIME_BY_EXT[ext];
+    }
+    return upstreamCt || MIME_BY_EXT[ext] || 'application/octet-stream';
+  }
+
+  function resolveSafeTruffledUrl(rawPath: string): URL | null {
+    if (!rawPath || typeof rawPath !== 'string') return null;
+    if (rawPath.includes('\0') || rawPath.includes('\\')) return null;
+    const trimmed = rawPath.trim();
+    if (trimmed.startsWith('//')) return null;
+    try {
+      const normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+      const parsed = new URL(normalized, TRUFFLED_ORIGIN);
+      if (parsed.protocol !== 'https:' || parsed.origin !== TRUFFLED_ORIGIN) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function resolveSafeSourceUrl(source: CatalogSourceId, rawPath: string): URL | null {
+    if (!rawPath || typeof rawPath !== 'string') return null;
+    if (rawPath.includes('\0') || rawPath.includes('\\')) return null;
+    const trimmed = rawPath.trim();
+    if (trimmed.startsWith('//')) return null;
+    try {
+      if (source === 'truffled') {
+        const parsed = resolveSafeTruffledUrl(trimmed);
+        if (!parsed) return null;
+        if (!/^\/(games|gamefile|js|css|png|img|images|unity|assets|wasm|data|roms|emu|fonts|audio|favicon)/i.test(parsed.pathname)) {
+          return null;
+        }
+        return parsed;
+      }
+      if (source === 'gnmath') {
+        const rel = trimmed.replace(/^\/+/, '');
+        if (!rel || rel.includes('..')) return null;
+        const parsed = new URL(`${GNMATH_HTML_BASE}/${rel}`);
+        if (
+          parsed.protocol !== 'https:' ||
+          parsed.origin !== 'https://gn-math.github.io' ||
+          !parsed.pathname.startsWith('/html/')
+        ) {
+          return null;
+        }
+        return parsed;
+      }
+      if (source === 'selenite') {
+        const rel = trimmed.replace(/^\/+/, '');
+        if (!rel || rel.includes('..')) return null;
+        const parsed = new URL(`${SELENITE_PAGES_BASE}/${rel}`);
+        if (
+          parsed.protocol !== 'https:' ||
+          parsed.origin !== 'https://selenite-cc.github.io' ||
+          !parsed.pathname.startsWith('/selenite-old/')
+        ) {
+          return null;
+        }
+        return parsed;
+      }
+      if (source === '3kh0') {
+        const rel = trimmed.replace(/^\/+/, '');
+        if (!rel || rel.includes('..')) return null;
+        const parsed = new URL(`${THREEKH0_PAGES_BASE}/${rel}`);
+        if (
+          parsed.protocol !== 'https:' ||
+          parsed.origin !== 'https://3kh0.github.io'
+        ) {
+          return null;
+        }
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  function resolveSafeThumbUrl(source: CatalogSourceId, rawPath: string): URL | null {
+    if (!rawPath || typeof rawPath !== 'string') return null;
+    if (rawPath.includes('\0') || rawPath.includes('\\')) return null;
+    const trimmed = rawPath.trim();
+    if (trimmed.startsWith('//')) return null;
+    try {
+      if (source === 'truffled') {
+        const parsed = resolveSafeTruffledUrl(trimmed);
+        if (!parsed || !/^\/(png|img|images|games|favicon|assets)\//i.test(parsed.pathname)) return null;
+        return parsed;
+      }
+      if (source === 'gnmath') {
+        const rel = trimmed.replace(/^\/+/, '');
+        if (!rel || rel.includes('..')) return null;
+        const parsed = new URL(`${GNMATH_COVER_BASE}/${rel}`);
+        if (
+          parsed.protocol !== 'https:' ||
+          parsed.origin !== 'https://raw.githubusercontent.com' ||
+          !parsed.pathname.startsWith('/gn-math/covers/main/')
+        ) {
+          return null;
+        }
+        return parsed;
+      }
+      if (source === 'selenite') {
+        const rel = trimmed.replace(/^\/+/, '');
+        if (!rel || rel.includes('..')) return null;
+        const parsed = new URL(`${SELENITE_PAGES_BASE}/${rel}`);
+        if (
+          parsed.protocol !== 'https:' ||
+          parsed.origin !== 'https://selenite-cc.github.io' ||
+          !parsed.pathname.startsWith('/selenite-old/')
+        ) {
+          return null;
+        }
+        return parsed;
+      }
+      if (source === '3kh0') {
+        const rel = trimmed.replace(/^\/+/, '');
+        if (!rel || rel.includes('..')) return null;
+        const parsed = new URL(`${THREEKH0_PAGES_BASE}/${rel}`);
+        if (parsed.protocol !== 'https:' || parsed.origin !== 'https://3kh0.github.io') return null;
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  function isSafeExternalHttpUrl(rawUrl: string): boolean {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '0.0.0.0' ||
+        host === '::1' ||
+        host.startsWith('10.') ||
+        host.startsWith('192.168.') ||
+        host.startsWith('169.254.') ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+      ) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function inferGameGenre(name: string, tags: string[], frameType: string): string {
+    const hay = `${name} ${tags.join(' ')}`.toLowerCase();
+    if (/soccer|football|basket|baseball|golf|bowl|hockey|tennis|racing|drift|moto|bike|car|drive|slope|skate|parkour|run\b/.test(hay)) {
+      return 'Sports';
+    }
+    if (/puzzle|2048|chess|sudoku|tetris|word|match|portal|escape|block|merge|mine\s*sweeper|crossword|checkers|uno|solitaire/.test(hay)) {
+      return 'Puzzle';
+    }
+    if (/tower|bloons|defense|craft|tycoon|clicker|idle|sim|manager|kingdom|strategy|ages|empire|balatro|cards|deal or no|bitlife/.test(hay)) {
+      return 'Strategy';
+    }
+    if (/isaac|issac|rogue|hades|brotato|dawn|binding|enter the|slay|dead cells|spelunky/.test(hay)) {
+      return 'Roguelike';
+    }
+    if (/retro|mario|sonic|pokemon|zelda|nes|snes|gba|nds|n64|psp|ps1|doom|quake|pac|galaga|atari|8-?bit|papas|papa's|bloons td|flappy/.test(hay)) {
+      return 'Retro';
+    }
+    if (/tale|hollow|adventure|quest|story|60 seconds|fnaf|horror|granny|celeste|cuphead|terraria|minecraft|stardew|five nights|baldi/.test(hay)) {
+      return 'Adventure';
+    }
+    if (frameType === 'unity' || /shoot|gun|kill|zombie|battle|fight|1v1|combat|ultra|ninja|sniper|war|brawl|action|dash|ovo|stick|arena|space/.test(hay)) {
+      return 'Action';
+    }
+    return 'Arcade';
+  }
+
+  function makeCatalogId(source: CatalogSourceId, url: string): string {
+    return `${source}-${crypto.createHash('sha1').update(`${source}:${url}`).digest('hex').slice(0, 12)}`;
+  }
+
+  async function fetchJsonForCatalog(url: string): Promise<any> {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 14000);
+    try {
+      const resp = await fetch(url, {
+        signal: ac.signal,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          Accept: 'application/json,text/plain,*/*',
+        },
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const text = await resp.text();
+      return JSON.parse(text);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function loadTruffledSource(forceRefresh = false): Promise<CatalogSourceCache> {
+    const cached = catalogSourceCaches.get('truffled');
+    if (!forceRefresh && cached && Date.now() - cached.updatedAt < CATALOG_CACHE_TTL_MS) return cached;
+
+    try {
+      const data = await fetchJsonForCatalog(TRUFFLED_CATALOG_URL);
+      const rawList: any[] = Array.isArray(data?.games) ? data.games : [];
+      const seen = new Set<string>();
+      const items: UnifiedCatalogItem[] = [];
+
+      for (const raw of rawList) {
+        if (!raw || typeof raw.name !== 'string' || typeof raw.url !== 'string') continue;
+        const name = raw.name.trim();
+        const rawUrl = raw.url.trim();
+        if (!name || !rawUrl) continue;
+
+        let fullUrl = '';
+        let proxyPath: string | undefined;
+        let isExternal = false;
+
+        if (/^https?:\/\//i.test(rawUrl)) {
+          if (!isSafeExternalHttpUrl(rawUrl)) continue;
+          const parsedExt = new URL(rawUrl);
+          if (parsedExt.origin === TRUFFLED_ORIGIN) {
+            fullUrl = parsedExt.toString();
+            proxyPath = `/api/catalog/proxy/truffled${parsedExt.pathname}${parsedExt.search}`;
+          } else {
+            fullUrl = parsedExt.toString();
+            isExternal = true;
+          }
+        } else {
+          const safeUrl = resolveSafeTruffledUrl(rawUrl);
+          if (!safeUrl) continue;
+          fullUrl = safeUrl.toString();
+          proxyPath = `/api/catalog/proxy/truffled${safeUrl.pathname}${safeUrl.search}`;
+        }
+
+        const dedupeKey = fullUrl.toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+
+        const rawThumb = typeof raw.thumbnail === 'string' ? raw.thumbnail.trim() : '';
+        let thumbnail = '';
+        let thumbnailProxyUrl = '';
+        if (rawThumb) {
+          if (/^https?:\/\//i.test(rawThumb)) {
+            if (isSafeExternalHttpUrl(rawThumb)) {
+              const parsedThumb = new URL(rawThumb);
+              thumbnail = parsedThumb.toString();
+              if (parsedThumb.origin === TRUFFLED_ORIGIN) {
+                thumbnailProxyUrl = `/api/catalog/thumb?s=truffled&p=${encodeURIComponent(parsedThumb.pathname)}`;
+              }
+            }
+          } else {
+            const safeThumb = resolveSafeThumbUrl('truffled', rawThumb);
+            if (safeThumb) {
+              thumbnail = safeThumb.toString();
+              thumbnailProxyUrl = `/api/catalog/thumb?s=truffled&p=${encodeURIComponent(safeThumb.pathname)}`;
+            }
+          }
+        }
+
+        const rawFt = String(raw.frameType || 'iframe').toLowerCase();
+        const frameType: 'iframe' | 'unity' | 'proxy' =
+          rawFt === 'proxy'
+            ? 'proxy'
+            : rawFt === 'unity' || rawFt === 'untiy' || rawFt === 'unityframe'
+              ? 'unity'
+              : 'iframe';
+
+        const tags = Array.isArray(raw.tags)
+          ? raw.tags.filter((t: any): t is string => typeof t === 'string' && t.trim().length > 0).map((t: string) => t.trim().toLowerCase())
+          : [];
+        const altNames = Array.isArray(raw.altNames)
+          ? raw.altNames.filter((t: any): t is string => typeof t === 'string' && t.trim().length > 0).map((t: string) => t.trim())
+          : [];
+
+        const isWebport = tags.includes('webport') || /\bwebport\b/i.test(name);
+        const category =
+          raw.category === 'proxied' || frameType === 'proxy'
+            ? 'proxied'
+            : isWebport
+              ? 'webport'
+              : frameType === 'unity'
+                ? 'unity'
+                : 'arcade';
+
+        const nameLower = name.toLowerCase();
+        const popular =
+          TRUFFLED_POPULAR_NAMES.has(nameLower) ||
+          altNames.some((a: string) => TRUFFLED_POPULAR_NAMES.has(a.toLowerCase()));
+
+        items.push({
+          id: makeCatalogId('truffled', fullUrl),
+          name,
+          url: fullUrl,
+          proxyPath,
+          thumbnail,
+          thumbnailProxyUrl,
+          frameType,
+          source: 'truffled',
+          sourceName: SOURCE_LABELS.truffled,
+          category,
+          tags,
+          altNames,
+          genre: inferGameGenre(name, tags, frameType),
+          isExternal,
+          isWebport,
+          jspi: Boolean(raw.jspi),
+          popular,
+          launchMode: isExternal || frameType === 'proxy' ? 'proxy' : 'direct',
+        });
+      }
+
+      const next: CatalogSourceCache = { items, updatedAt: Date.now() };
+      catalogSourceCaches.set('truffled', next);
+      return next;
+    } catch (err) {
+      if (cached) return cached;
+      throw err;
+    }
+  }
+
+  async function loadGnMathSource(forceRefresh = false): Promise<CatalogSourceCache> {
+    const cached = catalogSourceCaches.get('gnmath');
+    if (!forceRefresh && cached && Date.now() - cached.updatedAt < CATALOG_CACHE_TTL_MS) return cached;
+
+    try {
+      let data: any;
+      try {
+        data = await fetchJsonForCatalog(GNMATH_CATALOG_URL);
+      } catch {
+        data = await fetchJsonForCatalog(GNMATH_CATALOG_FALLBACK_URL);
+      }
+      const rawList: any[] = Array.isArray(data) ? data : [];
+      const seen = new Set<string>();
+      const items: UnifiedCatalogItem[] = [];
+
+      for (const raw of rawList) {
+        if (!raw || typeof raw.name !== 'string' || typeof raw.url !== 'string') continue;
+        // Skip Discord/comment promo entries (id < 0 or discord links)
+        if (typeof raw.id === 'number' && raw.id < 0) continue;
+        const name = raw.name.trim();
+        const rawUrl = raw.url.trim();
+        if (!name || !rawUrl || /discord\.gg|suggest games/i.test(`${name} ${rawUrl}`)) continue;
+
+        let fullUrl = '';
+        let proxyPath: string | undefined;
+        let isExternal = false;
+
+        if (rawUrl.includes('{HTML_URL}/')) {
+          const rel = rawUrl.split('{HTML_URL}/')[1].replace(/^\/+/, '');
+          const safe = resolveSafeSourceUrl('gnmath', rel);
+          if (!safe) continue;
+          fullUrl = safe.toString();
+          proxyPath = `/api/catalog/proxy/gnmath/${rel}`;
+        } else if (/^https?:\/\//i.test(rawUrl)) {
+          if (!isSafeExternalHttpUrl(rawUrl)) continue;
+          fullUrl = rawUrl;
+          isExternal = true;
+        } else {
+          continue;
+        }
+
+        const dedupeKey = fullUrl.toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+
+        let thumbnail = '';
+        let thumbnailProxyUrl = '';
+        const rawCover = typeof raw.cover === 'string' ? raw.cover.trim() : '';
+        if (rawCover.includes('{COVER_URL}/')) {
+          const relCover = rawCover.split('{COVER_URL}/')[1].replace(/^\/+/, '');
+          const safeCover = resolveSafeThumbUrl('gnmath', relCover);
+          if (safeCover) {
+            thumbnail = safeCover.toString();
+            thumbnailProxyUrl = `/api/catalog/thumb?s=gnmath&p=${encodeURIComponent(relCover)}`;
+          }
+        } else if (/^https?:\/\//i.test(rawCover) && isSafeExternalHttpUrl(rawCover)) {
+          thumbnail = rawCover;
+        }
+
+        const authorTag = typeof raw.author === 'string' && raw.author.trim() ? [raw.author.trim()] : [];
+        const popular = TRUFFLED_POPULAR_NAMES.has(name.toLowerCase());
+
+        items.push({
+          id: makeCatalogId('gnmath', fullUrl),
+          name,
+          url: proxyPath || fullUrl,
+          proxyPath,
+          thumbnail,
+          thumbnailProxyUrl,
+          frameType: 'iframe',
+          source: 'gnmath',
+          sourceName: SOURCE_LABELS.gnmath,
+          category: 'arcade',
+          tags: [...authorTag, 'single-file'],
+          altNames: [],
+          genre: inferGameGenre(name, authorTag, 'iframe'),
+          isExternal,
+          isWebport: /\bport\b|\bwebport\b/i.test(name),
+          jspi: false,
+          popular,
+          // GN-Math HTML files are hosted on raw.githubusercontent.com (text/plain), so serve via our allowlisted HTML proxy
+          launchMode: isExternal ? 'proxy' : 'proxy',
+        });
+      }
+
+      const next: CatalogSourceCache = { items, updatedAt: Date.now() };
+      catalogSourceCaches.set('gnmath', next);
+      return next;
+    } catch (err) {
+      if (cached) return cached;
+      throw err;
+    }
+  }
+
+  async function loadSeleniteSource(forceRefresh = false): Promise<CatalogSourceCache> {
+    const cached = catalogSourceCaches.get('selenite');
+    if (!forceRefresh && cached && Date.now() - cached.updatedAt < CATALOG_CACHE_TTL_MS) return cached;
+
+    try {
+      const data = await fetchJsonForCatalog(SELENITE_CATALOG_URL);
+      const rawList: any[] = Array.isArray(data) ? data : [];
+      const seen = new Set<string>();
+      const items: UnifiedCatalogItem[] = [];
+
+      for (const raw of rawList) {
+        if (!raw || typeof raw.name !== 'string' || typeof raw.directory !== 'string') continue;
+        const name = raw.name.trim();
+        const dir = raw.directory.trim().replace(/^\/+|\/+$/g, '');
+        if (!name || !dir || dir.includes('..')) continue;
+
+        const relEntry = `${dir}/index.html`;
+        const safeUrl = resolveSafeSourceUrl('selenite', relEntry);
+        if (!safeUrl) continue;
+        const fullUrl = safeUrl.toString();
+
+        const dedupeKey = fullUrl.toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+
+        const imgRel =
+          typeof raw.image === 'string' && raw.image.trim()
+            ? `${dir}/${raw.image.trim().replace(/^\/+/, '')}`
+            : '';
+        let thumbnail = '';
+        let thumbnailProxyUrl = '';
+        if (imgRel) {
+          const safeThumb = resolveSafeThumbUrl('selenite', imgRel);
+          if (safeThumb) {
+            thumbnail = safeThumb.toString();
+            thumbnailProxyUrl = `/api/catalog/thumb?s=selenite&p=${encodeURIComponent(imgRel)}`;
+          }
+        }
+
+        const recommended = String(raw.recommended || '') === '1';
+        const popular = recommended || TRUFFLED_POPULAR_NAMES.has(name.toLowerCase());
+
+        items.push({
+          id: makeCatalogId('selenite', fullUrl),
+          name,
+          url: fullUrl,
+          proxyPath: `/api/catalog/proxy/selenite/${relEntry}`,
+          thumbnail,
+          thumbnailProxyUrl,
+          frameType: 'iframe',
+          source: 'selenite',
+          sourceName: SOURCE_LABELS.selenite,
+          category: recommended ? 'recommended' : 'arcade',
+          tags: recommended ? ['featured'] : [],
+          altNames: [],
+          genre: inferGameGenre(name, [], 'iframe'),
+          isExternal: false,
+          isWebport: false,
+          jspi: false,
+          popular,
+          launchMode: 'direct',
+        });
+      }
+
+      const next: CatalogSourceCache = { items, updatedAt: Date.now() };
+      catalogSourceCaches.set('selenite', next);
+      return next;
+    } catch (err) {
+      if (cached) return cached;
+      throw err;
+    }
+  }
+
+  async function load3kh0Source(forceRefresh = false): Promise<CatalogSourceCache> {
+    const cached = catalogSourceCaches.get('3kh0');
+    if (!forceRefresh && cached && Date.now() - cached.updatedAt < CATALOG_CACHE_TTL_MS) return cached;
+
+    try {
+      const data = await fetchJsonForCatalog(THREEKH0_CATALOG_URL);
+      const rawList: any[] = Array.isArray(data) ? data : [];
+      const seen = new Set<string>();
+      const items: UnifiedCatalogItem[] = [];
+
+      for (const raw of rawList) {
+        if (!raw || typeof raw.title !== 'string' || typeof raw.link !== 'string') continue;
+        const name = raw.title.trim();
+        const rel = raw.link.trim().replace(/^\/+/, '');
+        if (!name || !rel || rel.includes('..')) continue;
+
+        const safeUrl = resolveSafeSourceUrl('3kh0', rel);
+        if (!safeUrl) continue;
+        const fullUrl = safeUrl.toString();
+
+        const dedupeKey = fullUrl.toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+
+        const imgRel = typeof raw.imgSrc === 'string' ? raw.imgSrc.trim().replace(/^\/+/, '') : '';
+        let thumbnail = '';
+        let thumbnailProxyUrl = '';
+        if (imgRel) {
+          const safeThumb = resolveSafeThumbUrl('3kh0', imgRel);
+          if (safeThumb) {
+            thumbnail = safeThumb.toString();
+            thumbnailProxyUrl = `/api/catalog/thumb?s=3kh0&p=${encodeURIComponent(imgRel)}`;
+          }
+        }
+
+        const popular = TRUFFLED_POPULAR_NAMES.has(name.toLowerCase());
+
+        items.push({
+          id: makeCatalogId('3kh0', fullUrl),
+          name,
+          url: fullUrl,
+          proxyPath: `/api/catalog/proxy/3kh0/${rel}`,
+          thumbnail,
+          thumbnailProxyUrl,
+          frameType: 'iframe',
+          source: '3kh0',
+          sourceName: SOURCE_LABELS['3kh0'],
+          category: 'arcade',
+          tags: ['classic'],
+          altNames: [],
+          genre: inferGameGenre(name, [], 'iframe'),
+          isExternal: false,
+          isWebport: false,
+          jspi: false,
+          popular,
+          launchMode: 'direct',
+        });
+      }
+
+      const next: CatalogSourceCache = { items, updatedAt: Date.now() };
+      catalogSourceCaches.set('3kh0', next);
+      return next;
+    } catch (err) {
+      if (cached) return cached;
+      throw err;
+    }
+  }
+
+  // Unified multi-source catalog endpoint
+  app.get('/api/catalog/all', async (req, res) => {
+    const refresh = req.query.refresh === '1';
+    const [truffledRes, gnmathRes, seleniteRes, threekh0Res] = await Promise.allSettled([
+      loadTruffledSource(refresh),
+      loadGnMathSource(refresh),
+      loadSeleniteSource(refresh),
+      load3kh0Source(refresh),
+    ]);
+
+    const sources: { id: CatalogSourceId; label: string; count: number; ok: boolean }[] = [
+      {
+        id: 'truffled',
+        label: SOURCE_LABELS.truffled,
+        count: truffledRes.status === 'fulfilled' ? truffledRes.value.items.length : 0,
+        ok: truffledRes.status === 'fulfilled',
+      },
+      {
+        id: 'gnmath',
+        label: SOURCE_LABELS.gnmath,
+        count: gnmathRes.status === 'fulfilled' ? gnmathRes.value.items.length : 0,
+        ok: gnmathRes.status === 'fulfilled',
+      },
+      {
+        id: 'selenite',
+        label: SOURCE_LABELS.selenite,
+        count: seleniteRes.status === 'fulfilled' ? seleniteRes.value.items.length : 0,
+        ok: seleniteRes.status === 'fulfilled',
+      },
+      {
+        id: '3kh0',
+        label: SOURCE_LABELS['3kh0'],
+        count: threekh0Res.status === 'fulfilled' ? threekh0Res.value.items.length : 0,
+        ok: threekh0Res.status === 'fulfilled',
+      },
+    ];
+
+    const items: UnifiedCatalogItem[] = [
+      ...(truffledRes.status === 'fulfilled' ? truffledRes.value.items : []),
+      ...(gnmathRes.status === 'fulfilled' ? gnmathRes.value.items : []),
+      ...(seleniteRes.status === 'fulfilled' ? seleniteRes.value.items : []),
+      ...(threekh0Res.status === 'fulfilled' ? threekh0Res.value.items : []),
+    ];
+
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json({
+      total: items.length,
+      updatedAt: Date.now(),
+      sources,
+      items,
+    });
+  });
+
+  // Backwards-compatible Truffled catalog endpoint
+  app.get('/api/truffled/catalog', async (req, res) => {
+    try {
+      const refresh = req.query.refresh === '1';
+      const { items, updatedAt } = await loadTruffledSource(refresh);
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.json({ source: TRUFFLED_ORIGIN, total: items.length, updatedAt, items });
+    } catch (err: any) {
+      console.error('Truffled catalog fetch error:', err?.message || err);
+      return res.status(502).json({ error: 'Unable to reach Truffled game catalog right now.' });
+    }
+  });
+
+  // Allowlisted thumbnail proxy for all 4 game sources
+  const handleCatalogThumb = async (source: CatalogSourceId, rawPath: string, res: express.Response) => {
+    const safeUrl = resolveSafeThumbUrl(source, rawPath);
+    if (!safeUrl) {
+      return res.status(400).send('Invalid thumbnail path.');
+    }
+
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 8000);
+    try {
+      const upstream = await fetch(safeUrl.toString(), {
+        signal: ac.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          Accept: 'image/avif,image/webp,image/png,image/svg+xml,image/*,*/*;q=0.8',
+        },
+      });
+      if (!upstream.ok) {
+        return res.status(upstream.status).end();
+      }
+      const guessed = guessMimeType(safeUrl.pathname, upstream.headers.get('content-type') || '');
+      if (!guessed.toLowerCase().startsWith('image/')) {
+        return res.status(415).end();
+      }
+      res.setHeader('Content-Type', guessed);
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      const len = upstream.headers.get('content-length');
+      if (len) res.setHeader('Content-Length', len);
+      if (upstream.body) {
+        // @ts-ignore: Readable.fromWeb supports web ReadableStream
+        return Readable.fromWeb(upstream.body as any).pipe(res);
+      }
+      return res.send(Buffer.from(await upstream.arrayBuffer()));
+    } catch {
+      return res.status(502).end();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  app.get('/api/catalog/thumb', (req, res) => {
+    const rawSource = String(req.query.s || '').toLowerCase() as CatalogSourceId;
+    const rawPath = typeof req.query.p === 'string' ? req.query.p : '';
+    if (!(rawSource in SOURCE_LABELS)) {
+      return res.status(400).send('Invalid source.');
+    }
+    return handleCatalogThumb(rawSource, rawPath, res);
+  });
+
+  app.get('/api/truffled/thumb', (req, res) => {
+    const rawPath = typeof req.query.p === 'string' ? req.query.p : '';
+    return handleCatalogThumb('truffled', rawPath, res);
+  });
+
+  // Allowlisted reverse-proxy tunnel for all 4 game sources
+  const handleCatalogProxy = async (
+    source: CatalogSourceId,
+    prefix: string,
+    req: express.Request,
+    res: express.Response
+  ) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return res.status(405).send('Method not allowed.');
+    }
+
+    const rawRemainder = req.originalUrl.startsWith(prefix)
+      ? req.originalUrl.slice(prefix.length)
+      : req.url;
+
+    const safeUrl = resolveSafeSourceUrl(source, rawRemainder || '');
+    if (!safeUrl) {
+      return res.status(400).send('Invalid game asset path.');
+    }
+
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 20000);
+    try {
+      const forwardHeaders: Record<string, string> = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: String(req.headers.accept || '*/*'),
+        'Accept-Language': 'en-US,en;q=0.9',
+      };
+      if (req.headers.range) {
+        forwardHeaders.Range = String(req.headers.range);
+      }
+
+      const upstream = await fetch(safeUrl.toString(), {
+        method: req.method,
+        signal: ac.signal,
+        redirect: 'manual',
+        headers: forwardHeaders,
+      });
+
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = upstream.headers.get('location');
+        if (location) {
+          try {
+            const resolvedLoc = new URL(location, safeUrl.toString());
+            if (resolvedLoc.origin === safeUrl.origin) {
+              let nextPath = resolvedLoc.pathname;
+              if (source === 'selenite' && nextPath.startsWith('/selenite-old/')) {
+                nextPath = nextPath.slice('/selenite-old'.length);
+              } else if (source === 'gnmath' && nextPath.startsWith('/html/')) {
+                nextPath = nextPath.slice('/html'.length);
+              }
+              return res.redirect(upstream.status, `${prefix}${nextPath}${resolvedLoc.search}`);
+            }
+          } catch {}
+        }
+        return res.status(502).send('Blocked cross-origin redirect.');
+      }
+
+      res.removeHeader('X-Frame-Options');
+      res.removeHeader('Content-Security-Policy');
+      const contentType = guessMimeType(safeUrl.pathname, upstream.headers.get('content-type') || '');
+      res.status(upstream.status);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+
+      const acceptRanges = upstream.headers.get('accept-ranges');
+      if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+      const contentRange = upstream.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+
+      if (req.method === 'HEAD') {
+        const len = upstream.headers.get('content-length');
+        if (len) res.setHeader('Content-Length', len);
+        return res.end();
+      }
+
+      if (contentType.toLowerCase().includes('text/html')) {
+        res.setHeader('Cache-Control', 'public, max-age=900, stale-while-revalidate=3600');
+        let html = await upstream.text();
+        if (source === 'truffled') {
+          html = html.replace(
+            /((?:src|href|action|poster|data-src)\s*=\s*['"])\/(games|gamefile|js|css|png|img|images|unity|assets|wasm|data|fonts|audio|favicon)/gi,
+            `$1${prefix}/$2`
+          );
+        }
+        return res.send(html);
+      }
+
+      const contentLength = upstream.headers.get('content-length');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+
+      if (upstream.body) {
+        // @ts-ignore: Readable.fromWeb supports web ReadableStream
+        return Readable.fromWeb(upstream.body as any).pipe(res);
+      }
+      return res.send(Buffer.from(await upstream.arrayBuffer()));
+    } catch (err: any) {
+      if (res.headersSent) return;
+      console.error('Catalog proxy error:', source, safeUrl.pathname, err?.message || err);
+      return res.status(502).send('Could not load game asset right now.');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  app.use('/api/catalog/proxy/:source', (req, res) => {
+    const rawSource = String(req.params.source || '').toLowerCase() as CatalogSourceId;
+    if (!(rawSource in SOURCE_LABELS)) {
+      return res.status(400).send('Unknown game source.');
+    }
+    return handleCatalogProxy(rawSource, `/api/catalog/proxy/${rawSource}`, req, res);
+  });
+
+  app.use('/api/truffled/proxy', (req, res) => {
+    return handleCatalogProxy('truffled', '/api/truffled/proxy', req, res);
+  });
+
+  // ============================================================
+  // HOMEBREW HUB (Open-Source GB / GBC / GBA / NES Game Browser)
+  // ============================================================
+  const HOMEBREW_ORIGIN = 'https://hh3.gbdev.io';
+  const HOMEBREW_ALLOWED_PLATFORMS = new Set(['GB', 'GBC', 'GBA', 'NES']);
+  const HOMEBREW_ALLOWED_BASEPATHS = new Set(['database-gb', 'database-gbc', 'database-gba', 'database-nes']);
+  const HOMEBREW_ALLOWED_ROM_EXT = /\.(gb|gbc|gba|nes|zip)$/i;
+  const HOMEBREW_ALLOWED_IMG_EXT = /\.(png|jpg|jpeg|webp|gif)$/i;
+  const HOMEBREW_SAFE_SEGMENT = /^[a-zA-Z0-9._-]+$/;
+
+  function resolveSafeHomebrewStaticUrl(
+    basepath: string,
+    slug: string,
+    file: string,
+    kind: 'rom' | 'img'
+  ): URL | null {
+    if (!HOMEBREW_ALLOWED_BASEPATHS.has(basepath)) return null;
+    if (!slug || !HOMEBREW_SAFE_SEGMENT.test(slug) || slug.includes('..')) return null;
+    if (!file || !HOMEBREW_SAFE_SEGMENT.test(file) || file.includes('..')) return null;
+    if (kind === 'rom' && !HOMEBREW_ALLOWED_ROM_EXT.test(file)) return null;
+    if (kind === 'img' && !HOMEBREW_ALLOWED_IMG_EXT.test(file)) return null;
+    const target = new URL(`/static/${basepath}/entries/${slug}/${file}`, HOMEBREW_ORIGIN);
+    if (target.origin !== HOMEBREW_ORIGIN) return null;
+    if (!target.pathname.startsWith(`/static/${basepath}/entries/${slug}/`)) return null;
+    return target;
+  }
+
+  app.get('/api/homebrew/search', async (req, res) => {
+    const rawPlatform = String(req.query.platform || '').trim().toUpperCase();
+    const rawQuery = String(req.query.q || '').trim().slice(0, 80);
+    const rawPage = Math.max(1, Math.min(200, Number.parseInt(String(req.query.page || '1'), 10) || 1));
+    const rawResults = Math.max(1, Math.min(48, Number.parseInt(String(req.query.results || '24'), 10) || 24));
+
+    const params = new URLSearchParams();
+    if (rawQuery) params.set('q', rawQuery);
+    if (rawPlatform && HOMEBREW_ALLOWED_PLATFORMS.has(rawPlatform)) {
+      params.set('platform', rawPlatform);
+    }
+    params.set('page', String(rawPage));
+    params.set('results', String(rawResults));
+
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 12000);
+    try {
+      const upstream = await fetch(`${HOMEBREW_ORIGIN}/api/search?${params.toString()}`, {
+        signal: ac.signal,
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'Amethyst-Web-App/1.0',
+        },
+      });
+      if (!upstream.ok) {
+        return res.status(502).json({ error: `Homebrew catalog returned HTTP ${upstream.status}.` });
+      }
+      const data: any = await upstream.json();
+      const rawEntries: any[] = Array.isArray(data?.entries) ? data.entries : [];
+
+      const items = rawEntries
+        .map((entry) => {
+          const platform = String(entry?.platform || '').toUpperCase();
+          const basepath = String(entry?.basepath || '');
+          const slug = String(entry?.slug || '');
+          const title = String(entry?.title || '').trim();
+          if (!title || !HOMEBREW_ALLOWED_PLATFORMS.has(platform)) return null;
+          if (!HOMEBREW_ALLOWED_BASEPATHS.has(basepath) || !slug) return null;
+
+          const files: any[] = Array.isArray(entry?.files) ? entry.files : [];
+          const playableFile =
+            files.find((f) => f && f.default && f.playable && typeof f.filename === 'string') ||
+            files.find((f) => f && f.playable && typeof f.filename === 'string') ||
+            files.find((f) => f && typeof f.filename === 'string');
+
+          const filename = playableFile ? String(playableFile.filename).trim() : '';
+          if (!filename || !resolveSafeHomebrewStaticUrl(basepath, slug, filename, 'rom')) return null;
+
+          const screenshots: string[] = Array.isArray(entry?.screenshots)
+            ? entry.screenshots.filter((s: any): s is string => typeof s === 'string' && s.trim().length > 0)
+            : [];
+          const firstShot = screenshots.find((s) => resolveSafeHomebrewStaticUrl(basepath, slug, s, 'img'));
+
+          const devName =
+            typeof entry?.developer === 'string'
+              ? entry.developer
+              : typeof entry?.developer?.name === 'string'
+                ? entry.developer.name
+                : 'Independent';
+
+          const romUrl = `/api/homebrew/asset?kind=rom&base=${encodeURIComponent(basepath)}&slug=${encodeURIComponent(slug)}&file=${encodeURIComponent(filename)}`;
+          const thumbnailUrl = firstShot
+            ? `/api/homebrew/asset?kind=img&base=${encodeURIComponent(basepath)}&slug=${encodeURIComponent(slug)}&file=${encodeURIComponent(firstShot)}`
+            : '';
+
+          return {
+            id: `hh-${platform.toLowerCase()}-${slug}`,
+            slug,
+            title,
+            developer: devName,
+            platform,
+            consoleId: platform.toLowerCase() as 'gb' | 'gbc' | 'gba' | 'nes',
+            license: typeof entry?.gameLicense === 'string' ? entry.gameLicense : 'Homebrew',
+            description: typeof entry?.description === 'string' ? entry.description.slice(0, 260) : '',
+            tags: Array.isArray(entry?.tags)
+              ? entry.tags.filter((t: any): t is string => typeof t === 'string').slice(0, 4)
+              : [],
+            date: typeof entry?.date === 'string' ? entry.date : '',
+            filename,
+            romUrl,
+            thumbnailUrl,
+          };
+        })
+        .filter(Boolean);
+
+      res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=3600');
+      return res.json({
+        total: Number(data?.results || items.length),
+        page: Number(data?.page_current || rawPage),
+        pageTotal: Number(data?.page_total || 1),
+        items,
+      });
+    } catch (err: any) {
+      console.error('Homebrew search error:', err?.message || err);
+      return res.status(502).json({ error: 'Unable to reach Homebrew Hub right now.' });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  app.get('/api/homebrew/asset', async (req, res) => {
+    const kind = String(req.query.kind || '').toLowerCase() === 'img' ? 'img' : 'rom';
+    const basepath = String(req.query.base || '');
+    const slug = String(req.query.slug || '');
+    const file = String(req.query.file || '');
+
+    const safeUrl = resolveSafeHomebrewStaticUrl(basepath, slug, file, kind);
+    if (!safeUrl) {
+      return res.status(400).send('Invalid homebrew asset request.');
+    }
+
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 15000);
+    try {
+      const upstream = await fetch(safeUrl.toString(), {
+        signal: ac.signal,
+        redirect: 'manual',
+        headers: { 'User-Agent': 'Amethyst-Web-App/1.0' },
+      });
+      if (upstream.status >= 300 && upstream.status < 400) {
+        return res.status(502).send('Blocked redirect from asset host.');
+      }
+      if (!upstream.ok) {
+        return res.status(upstream.status).send('Asset not available.');
+      }
+
+      const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (kind === 'img') {
+        if (!ct.startsWith('image/')) {
+          return res.status(502).send('Invalid image response.');
+        }
+        res.setHeader('Content-Type', ct);
+      } else {
+        res.setHeader('Content-Type', 'application/octet-stream');
+      }
+
+      const contentLength = upstream.headers.get('content-length');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      if (upstream.body) {
+        // @ts-ignore: Readable.fromWeb supports web ReadableStream
+        return Readable.fromWeb(upstream.body as any).pipe(res);
+      }
+      return res.send(Buffer.from(await upstream.arrayBuffer()));
+    } catch (err: any) {
+      if (res.headersSent) return;
+      console.error('Homebrew asset error:', err?.message || err);
+      return res.status(502).send('Could not load homebrew file right now.');
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
   // Ensure /api/* routes never fall through to Vite/SPA index.html
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

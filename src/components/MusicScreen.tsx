@@ -71,7 +71,7 @@ const TrackArtwork: React.FC<{ artwork?: string; title: string; isCurrent: boole
   return (
     <div
       className={`w-10 h-10 rounded-md overflow-hidden bg-[#141c2c] border flex items-center justify-center shrink-0 ${
-        isCurrent ? 'border-[#00A2FF]' : 'border-slate-700/70'
+        isCurrent ? 'border-[#8b5cf6]' : 'border-slate-700/70'
       }`}
     >
       {artwork && !failed ? (
@@ -83,7 +83,7 @@ const TrackArtwork: React.FC<{ artwork?: string; title: string; isCurrent: boole
           className="w-full h-full object-cover"
         />
       ) : (
-        <Music2 className={`w-4 h-4 ${isCurrent ? 'text-[#00A2FF]' : 'text-slate-400'}`} />
+        <Music2 className={`w-4 h-4 ${isCurrent ? 'text-[#8b5cf6]' : 'text-slate-400'}`} />
       )}
     </div>
   );
@@ -294,12 +294,12 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
               }}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 section.kind === 'discover' || section.kind === 'search'
-                  ? 'bg-[#00A2FF]/20 text-white border border-[#00A2FF]/40'
+                  ? 'bg-[#8b5cf6]/20 text-white border border-[#8b5cf6]/40'
                   : 'text-slate-300 hover:bg-[#172033] hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[#00A2FF]" />
+                <Compass className="w-4 h-4 text-[#8b5cf6]" />
                 <span>Discover</span>
               </span>
             </button>
@@ -312,7 +312,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
               }}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 section.kind === 'likes'
-                  ? 'bg-[#00A2FF]/20 text-white border border-[#00A2FF]/40'
+                  ? 'bg-[#8b5cf6]/20 text-white border border-[#8b5cf6]/40'
                   : 'text-slate-300 hover:bg-[#172033] hover:text-white'
               }`}
             >
@@ -333,12 +333,12 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
               }}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 section.kind === 'queue'
-                  ? 'bg-[#00A2FF]/20 text-white border border-[#00A2FF]/40'
+                  ? 'bg-[#8b5cf6]/20 text-white border border-[#8b5cf6]/40'
                   : 'text-slate-300 hover:bg-[#172033] hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2">
-                <ListMusic className="w-4 h-4 text-cyan-400" />
+                <ListMusic className="w-4 h-4 text-purple-300" />
                 <span>Queue</span>
               </span>
               <span className="font-mono tabular-nums text-[11px] text-slate-400">
@@ -350,7 +350,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
           {/* Paste Song or Playlist Link */}
           <div className="bg-[#0e1420]/90 border border-slate-800/90 rounded-xl p-3.5 space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider">
-              <Link2 className="w-3.5 h-3.5 text-[#00A2FF]" />
+              <Link2 className="w-3.5 h-3.5 text-[#8b5cf6]" />
               <span>Play From Any Link</span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -362,12 +362,12 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                 value={pasteUrl}
                 onChange={(e) => setPasteUrl(e.target.value)}
                 placeholder="https://open.spotify.com/track/..."
-                className="w-full bg-[#151d2e] text-white text-xs px-3 py-2 rounded-lg border border-slate-700/80 focus:outline-none focus:border-[#00A2FF]"
+                className="w-full bg-[#151d2e] text-white text-xs px-3 py-2 rounded-lg border border-slate-700/80 focus:outline-none focus:border-[#8b5cf6]"
               />
               <button
                 type="submit"
                 disabled={importingUrl || !pasteUrl.trim()}
-                className="w-full py-2 bg-[#00A2FF] hover:bg-[#1ab0ff] disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 bg-[#8b5cf6] hover:bg-[#1ab0ff] disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {importingUrl ? (
                   <>
@@ -404,7 +404,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setCreatingPlaylist((prev) => !prev)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#00A2FF] hover:text-cyan-300 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#8b5cf6] hover:text-purple-300 cursor-pointer"
               >
                 <FolderPlus className="w-3.5 h-3.5" />
                 <span>New</span>
@@ -419,7 +419,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="Playlist name..."
                   autoFocus
-                  className="flex-1 min-w-0 bg-[#151d2e] text-white text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-[#00A2FF]"
+                  className="flex-1 min-w-0 bg-[#151d2e] text-white text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-[#8b5cf6]"
                 />
                 <button
                   type="submit"
@@ -447,7 +447,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                       }}
                       className={`group flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
                         isActive
-                          ? 'bg-[#00A2FF]/20 text-white border border-[#00A2FF]/40'
+                          ? 'bg-[#8b5cf6]/20 text-white border border-[#8b5cf6]/40'
                           : 'text-slate-300 hover:bg-[#172033] hover:text-white'
                       }`}
                     >
@@ -492,7 +492,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Search songs, artists, or albums across YouTube Music, Spotify, SoundCloud..."
-                  className="w-full bg-[#151d2e] text-white text-xs sm:text-sm pl-10 pr-9 py-2 rounded-lg border border-slate-700/80 focus:outline-none focus:border-[#00A2FF]"
+                  className="w-full bg-[#151d2e] text-white text-xs sm:text-sm pl-10 pr-9 py-2 rounded-lg border border-slate-700/80 focus:outline-none focus:border-[#8b5cf6]"
                 />
                 {searchInput && (
                   <button
@@ -511,7 +511,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
 
               <button
                 type="submit"
-                className="px-5 py-2 bg-[#00A2FF] hover:bg-[#1ab0ff] text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-5 py-2 bg-[#8b5cf6] hover:bg-[#1ab0ff] text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Search All Sites
               </button>
@@ -528,7 +528,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                     onClick={() => handleSourceFilterClick(opt.id)}
                     className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       active
-                        ? 'bg-[#00A2FF] text-white'
+                        ? 'bg-[#8b5cf6] text-white'
                         : 'bg-[#151d2e] text-slate-400 hover:text-white hover:bg-[#1e2940]'
                     }`}
                   >
@@ -617,7 +617,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                   onClick={() =>
                     section.kind === 'search' ? runSearch(section.query, sourceFilter) : loadDiscover()
                   }
-                  className="px-4 py-2 bg-[#00A2FF] hover:bg-[#1ab0ff] text-white text-xs font-bold rounded-lg cursor-pointer"
+                  className="px-4 py-2 bg-[#8b5cf6] hover:bg-[#1ab0ff] text-white text-xs font-bold rounded-lg cursor-pointer"
                 >
                   Try Again
                 </button>
@@ -641,7 +641,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setSection({ kind: 'discover' })}
-                    className="px-4 py-2 bg-[#00A2FF] hover:bg-[#1ab0ff] text-white text-xs font-bold rounded-lg cursor-pointer"
+                    className="px-4 py-2 bg-[#8b5cf6] hover:bg-[#1ab0ff] text-white text-xs font-bold rounded-lg cursor-pointer"
                   >
                     Browse Discover
                   </button>
@@ -667,23 +667,23 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                         }
                       }}
                       className={`group grid grid-cols-[36px_minmax(0,1fr)_auto] sm:grid-cols-[40px_minmax(0,1fr)_165px_64px_104px] items-center gap-3 px-4 py-2.5 transition-colors cursor-pointer ${
-                        isCurrent ? 'bg-[#00A2FF]/12' : 'hover:bg-[#141c2c]/80'
+                        isCurrent ? 'bg-[#8b5cf6]/12' : 'hover:bg-[#141c2c]/80'
                       }`}
                     >
                       {/* Index / Play Toggle */}
                       <div className="flex items-center justify-center">
                         <span
                           className={`font-mono tabular-nums text-xs group-hover:hidden ${
-                            isCurrent ? 'text-[#00A2FF] font-bold' : 'text-slate-500'
+                            isCurrent ? 'text-[#8b5cf6] font-bold' : 'text-slate-500'
                           }`}
                         >
                           {isCurrent && isPlaying ? '▶' : idx + 1}
                         </span>
                         <span className="hidden group-hover:flex items-center justify-center text-white">
                           {isCurrent && isBuffering ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00A2FF]" />
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8b5cf6]" />
                           ) : isCurrent && isPlaying ? (
-                            <Pause className="w-3.5 h-3.5 fill-current text-[#00A2FF]" />
+                            <Pause className="w-3.5 h-3.5 fill-current text-[#8b5cf6]" />
                           ) : (
                             <Play className="w-3.5 h-3.5 fill-current" />
                           )}
@@ -700,7 +700,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                         <div className="min-w-0">
                           <div
                             className={`text-sm font-bold truncate ${
-                              isCurrent ? 'text-[#00A2FF]' : 'text-white'
+                              isCurrent ? 'text-[#8b5cf6]' : 'text-white'
                             }`}
                           >
                             {track.title}
@@ -836,7 +836,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
                                   setPlaylistMenuTrackId(null);
                                   setSection({ kind: 'playlist', playlistId: created.id });
                                 }}
-                                className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold text-cyan-300 hover:bg-slate-800 cursor-pointer"
+                                className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold text-purple-300 hover:bg-slate-800 cursor-pointer"
                               >
                                 + Create "My Mix"
                               </button>

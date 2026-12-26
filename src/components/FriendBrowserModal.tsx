@@ -101,7 +101,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
       // Verify user actually exists in Cloud Firestore database!
       const targetUser = await findNetworkUserAsync(targetName);
       if (!targetUser) {
-        setDirectError(`User "${targetName}" does not exist on the Atlas network.`);
+        setDirectError(`User "${targetName}" does not exist on the Amethyst network.`);
         sounds.playBack();
         setIsSearching(false);
         return;
@@ -122,11 +122,11 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
-      <div className="relative w-full max-w-xl bg-[#141824] border border-[#2b3144] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div className="relative w-full max-w-xl bg-[#161024] border border-[#32254c] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#1a2030] border-b border-[#2b3144]">
+        <div className="flex items-center justify-between px-6 py-4 bg-[#1e1630] border-b border-[#32254c]">
           <div className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-cyan-400" />
+            <UserPlus className="w-5 h-5 text-purple-300" />
             <h2 className="text-lg font-black text-white uppercase tracking-wider">
               Friend Browser
             </h2>
@@ -136,14 +136,14 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
               sounds.playBack();
               onClose();
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#252c40] hover:bg-[#303a54] transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#281e40] hover:bg-[#303a54] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center px-6 pt-3 border-b border-slate-800 gap-2 bg-[#121622]">
+        <div className="flex items-center px-6 pt-3 border-b border-slate-800 gap-2 bg-[#140f21]">
           <button
             onClick={() => {
               sounds.playSelect();
@@ -151,7 +151,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
             }}
             className={`pb-2.5 px-3 text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'browse'
-                ? 'text-cyan-400 border-b-2 border-cyan-400'
+                ? 'text-purple-300 border-b-2 border-purple-500'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -165,7 +165,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
             }}
             className={`pb-2.5 px-3 text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'direct'
-                ? 'text-cyan-400 border-b-2 border-cyan-400'
+                ? 'text-purple-300 border-b-2 border-purple-500'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -179,13 +179,13 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
             }}
             className={`pb-2.5 px-3 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'requests'
-                ? 'text-cyan-400 border-b-2 border-cyan-400'
+                ? 'text-purple-300 border-b-2 border-purple-500'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             <span>Requests</span>
             {incomingRequests.length > 0 && (
-              <span className="w-4 h-4 rounded-full bg-cyan-500 text-black text-[10px] font-black flex items-center justify-center">
+              <span className="w-4 h-4 rounded-full bg-purple-600 text-black text-[10px] font-black flex items-center justify-center">
                 {incomingRequests.length}
               </span>
             )}
@@ -202,18 +202,18 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search registered Atlas players..."
-                className="w-full bg-[#121622] text-white text-xs pl-9 pr-3 py-2.5 rounded-xl border border-slate-700/70 focus:outline-none focus:border-[#00A2FF]"
+                placeholder="Search registered Amethyst players..."
+                className="w-full bg-[#140f21] text-white text-xs pl-9 pr-3 py-2.5 rounded-xl border border-slate-700/70 focus:outline-none focus:border-[#8b5cf6]"
               />
             </div>
 
             {/* List */}
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[50vh]">
               {allUsers.length === 0 ? (
-                <div className="text-center py-10 px-4 bg-[#121622] rounded-xl border border-slate-800 text-xs text-slate-400">
+                <div className="text-center py-10 px-4 bg-[#140f21] rounded-xl border border-slate-800 text-xs text-slate-400">
                   <p className="font-bold text-slate-300 mb-1">No other registered accounts found</p>
                   <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                    All bot and fake players have been removed. Create another account on this device or have friends register their usernames on Atlas to browse and add them!
+                    All bot and fake players have been removed. Create another account on this device or have friends register their usernames on Amethyst to browse and add them!
                   </p>
                 </div>
               ) : filteredUsers.length === 0 ? (
@@ -228,7 +228,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                   return (
                     <div
                       key={user.username}
-                      className="p-3 bg-[#182030] rounded-xl border border-slate-700/60 flex items-center justify-between hover:border-slate-600 transition-colors"
+                      className="p-3 bg-[#1c152e] rounded-xl border border-slate-700/60 flex items-center justify-between hover:border-slate-600 transition-colors"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full overflow-hidden bg-black border border-slate-700 relative shrink-0">
@@ -243,7 +243,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                           <div
                             className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-black ${
                               user.status === 'playing'
-                                ? 'bg-cyan-400'
+                                ? 'bg-purple-600'
                                 : user.status === 'online'
                                 ? 'bg-emerald-400'
                                 : 'bg-slate-500'
@@ -257,14 +257,14 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                               {user.username}
                             </span>
                             {user.isRegisteredUser && (
-                              <span className="text-[9px] px-1.5 py-0.2 bg-cyan-950/80 border border-cyan-800 text-cyan-400 rounded font-semibold">
+                              <span className="text-[9px] px-1.5 py-0.2 bg-purple-950/80 border border-purple-500 text-purple-300 rounded font-semibold">
                                 Player
                               </span>
                             )}
                           </div>
                           <div className="text-[11px] text-slate-400 truncate max-w-[220px]">
                             {user.status === 'playing' ? (
-                              <span className="text-cyan-400">Playing {user.currentGame}</span>
+                              <span className="text-purple-300">Playing {user.currentGame}</span>
                             ) : user.status === 'online' ? (
                               <span className="text-emerald-400">Online</span>
                             ) : (
@@ -311,7 +311,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                               sounds.playSelect();
                               onSendRequest(user);
                             }}
-                            className="px-3.5 py-1.5 bg-[#00A2FF] hover:bg-blue-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
+                            className="px-3.5 py-1.5 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
                           >
                             <UserPlus className="w-3.5 h-3.5" />
                             <span>Add</span>
@@ -330,13 +330,13 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
         {activeTab === 'direct' && (
           <div className="p-6 space-y-4">
             <p className="text-xs text-slate-300">
-              Enter an exact username on the Atlas network to send a friend request. They must exist on the network to be added.
+              Enter an exact username on the Amethyst network to send a friend request. They must exist on the network to be added.
             </p>
 
             <form onSubmit={handleDirectAdd} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                  Atlas Username
+                  Amethyst Username
                 </label>
                 <input
                   type="text"
@@ -347,7 +347,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                     setDirectError(null);
                   }}
                   placeholder="e.g. ShadowPulse, CyberValkyrie..."
-                  className="w-full bg-[#121622] text-white text-xs px-3.5 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-[#00A2FF]"
+                  className="w-full bg-[#140f21] text-white text-xs px-3.5 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-[#8b5cf6]"
                 />
               </div>
 
@@ -361,12 +361,12 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
               <button
                 type="submit"
                 disabled={isSearching}
-                className="w-full py-2.5 bg-[#00A2FF] hover:bg-blue-600 disabled:bg-blue-800 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full py-2.5 bg-[#8b5cf6] hover:bg-violet-600 disabled:bg-violet-800 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isSearching ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Searching Atlas Network...</span>
+                    <span>Searching Amethyst Network...</span>
                   </>
                 ) : (
                   <>
@@ -388,7 +388,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                 Incoming Friend Requests ({incomingRequests.length})
               </h3>
               {incomingRequests.length === 0 ? (
-                <div className="p-4 bg-[#121622] rounded-xl text-center text-xs text-slate-500 border border-slate-800">
+                <div className="p-4 bg-[#140f21] rounded-xl text-center text-xs text-slate-500 border border-slate-800">
                   No incoming requests at this moment.
                 </div>
               ) : (
@@ -396,7 +396,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                   {incomingRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="p-3 bg-[#182030] rounded-xl border border-slate-700/80 flex items-center justify-between"
+                      className="p-3 bg-[#1c152e] rounded-xl border border-slate-700/80 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full overflow-hidden bg-black border border-slate-700 shrink-0">
@@ -449,7 +449,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                 Outgoing Pending Requests ({outgoingRequests.length})
               </h3>
               {outgoingRequests.length === 0 ? (
-                <div className="p-4 bg-[#121622] rounded-xl text-center text-xs text-slate-500 border border-slate-800">
+                <div className="p-4 bg-[#140f21] rounded-xl text-center text-xs text-slate-500 border border-slate-800">
                   No pending sent requests.
                 </div>
               ) : (
@@ -457,7 +457,7 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                   {outgoingRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="p-3 bg-[#182030] rounded-xl border border-slate-800 flex items-center justify-between"
+                      className="p-3 bg-[#1c152e] rounded-xl border border-slate-800 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-2.5">
                         <Clock className="w-4 h-4 text-amber-400" />

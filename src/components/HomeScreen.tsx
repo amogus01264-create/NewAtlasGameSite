@@ -76,7 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               Sign In Required
             </h3>
             <p className="text-xs text-slate-300 mb-5 leading-relaxed">
-              Guests cannot add friends. Create or log into an Atlas account to add and connect with friends!
+              Guests cannot add friends. Create or log into an Amethyst account to add and connect with friends!
             </p>
             <div className="flex flex-col gap-2">
               {onPromptSignIn && (
@@ -85,7 +85,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     setGuestNoticeOpen(false);
                     onPromptSignIn();
                   }}
-                  className="w-full py-2.5 bg-[#00A2FF] hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                  className="w-full py-2.5 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
                 >
                   Sign Up or Log In
                 </button>
@@ -136,7 +136,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-90" />
               <div className="absolute bottom-2 left-2 text-[11px] font-bold text-white uppercase tracking-wider drop-shadow flex items-center justify-between w-[calc(100%-16px)]">
                 <span>{userProfile.gamertag}</span>
-                <span className="text-[10px] text-cyan-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="text-[10px] text-purple-300 opacity-0 group-hover:opacity-100 transition-opacity">
                   Edit Photo
                 </span>
               </div>
@@ -161,7 +161,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               ) : (
                 <button
                   onClick={handleAddFriendClick}
-                  className="text-xs text-cyan-400 hover:text-white flex items-center gap-1 font-semibold cursor-pointer"
+                  className="text-xs text-purple-300 hover:text-white flex items-center gap-1 font-semibold cursor-pointer"
                   title="Add a friend"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
@@ -184,7 +184,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   ) : (
                     <button
                       onClick={handleAddFriendClick}
-                      className="mt-3 text-xs px-3 py-1.5 bg-[#1e2738] hover:bg-[#28354c] text-cyan-300 font-bold rounded border border-slate-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                      className="mt-3 text-xs px-3 py-1.5 bg-[#1e2738] hover:bg-[#28354c] text-purple-300 font-bold rounded border border-slate-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3 h-3" /> Add Friend
                     </button>
@@ -204,7 +204,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           if (target) onPlayGame(target);
                         }
                       }}
-                      className="p-2.5 bg-[#151c28] hover:bg-[#1f283a] rounded border border-slate-800 transition-all flex items-center justify-between cursor-pointer"
+                      className="p-2.5 bg-[#181228] hover:bg-[#1f283a] rounded border border-slate-800 transition-all flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full overflow-hidden bg-black border border-slate-700 relative shrink-0 flex items-center justify-center">
@@ -226,9 +226,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             </div>
                           )}
                           <span
-                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-[#151c28] ${
+                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-[#181228] ${
                               friend.status === 'playing'
-                                ? 'bg-cyan-400'
+                                ? 'bg-purple-600'
                                 : 'bg-emerald-400'
                             }`}
                           />
@@ -237,7 +237,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           <div className="text-xs font-bold text-white truncate max-w-[110px]">
                             {friend.username}
                           </div>
-                          <div className="text-[10px] text-cyan-400 font-medium">
+                          <div className="text-[10px] text-purple-300 font-medium">
                             {friend.status === 'playing'
                               ? `Playing ${friend.currentGame || 'Game'}`
                               : 'Online'}
@@ -306,7 +306,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             LIVE
                           </span>
                         </div>
-                        <div className="text-[10px] text-cyan-400 font-semibold truncate">
+                        <div className="text-[10px] text-purple-300 font-semibold truncate">
                           {s.gameTitle}
                         </div>
                       </div>
@@ -336,7 +336,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 sounds.playLaunch();
                 onPlayGame(mainRecent);
               }}
-              className="atlas-tile group relative w-full aspect-square rounded-sm overflow-hidden bg-[#161c28] border border-slate-700/70 cursor-pointer shadow-lg"
+              className="atlas-tile group relative w-full aspect-square rounded-sm overflow-hidden bg-[#181228] border border-slate-700/70 cursor-pointer shadow-lg"
             >
               <img
                 src={mainRecent.thumbnail}
@@ -357,9 +357,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ) : (
             <div
               onClick={onOpenAddGame}
-              className="atlas-tile flex flex-col items-center justify-center w-full aspect-square rounded-sm bg-[#151c28]/70 border-2 border-dashed border-slate-700 hover:border-[#00A2FF] cursor-pointer p-4 text-center transition-colors"
+              className="atlas-tile flex flex-col items-center justify-center w-full aspect-square rounded-sm bg-[#181228]/70 border-2 border-dashed border-slate-700 hover:border-[#8b5cf6] cursor-pointer p-4 text-center transition-colors"
             >
-              <Plus className="w-10 h-10 text-[#00A2FF] mb-2" />
+              <Plus className="w-10 h-10 text-[#8b5cf6] mb-2" />
               <span className="text-sm font-bold text-white uppercase">Add Your First Game</span>
               <span className="text-xs text-slate-400 mt-1">Paste any unblocked URL</span>
             </div>
@@ -374,7 +374,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   sounds.playLaunch();
                   onPlayGame(subRecent1);
                 }}
-                className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#161c28] border border-slate-700/70 cursor-pointer shadow-md"
+                className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#181228] border border-slate-700/70 cursor-pointer shadow-md"
               >
                 <img
                   src={subRecent1.thumbnail}
@@ -392,9 +392,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ) : (
               <div
                 onClick={onOpenAddGame}
-                className="atlas-tile flex flex-col items-center justify-center aspect-square rounded-sm bg-[#151c28]/50 border border-slate-800 hover:border-[#00A2FF] cursor-pointer text-slate-400 hover:text-white"
+                className="atlas-tile flex flex-col items-center justify-center aspect-square rounded-sm bg-[#181228]/50 border border-slate-800 hover:border-[#8b5cf6] cursor-pointer text-slate-400 hover:text-white"
               >
-                <Plus className="w-5 h-5 mb-1 text-cyan-400" />
+                <Plus className="w-5 h-5 mb-1 text-purple-300" />
                 <span className="text-[11px] font-bold">Add Game</span>
               </div>
             )}
@@ -406,7 +406,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   sounds.playLaunch();
                   onPlayGame(subRecent2);
                 }}
-                className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#161c28] border border-slate-700/70 cursor-pointer shadow-md"
+                className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#181228] border border-slate-700/70 cursor-pointer shadow-md"
               >
                 <img
                   src={subRecent2.thumbnail}
@@ -424,9 +424,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ) : (
               <div
                 onClick={onOpenAddGame}
-                className="atlas-tile flex flex-col items-center justify-center aspect-square rounded-sm bg-[#151c28]/50 border border-slate-800 hover:border-[#00A2FF] cursor-pointer text-slate-400 hover:text-white"
+                className="atlas-tile flex flex-col items-center justify-center aspect-square rounded-sm bg-[#181228]/50 border border-slate-800 hover:border-[#8b5cf6] cursor-pointer text-slate-400 hover:text-white"
               >
-                <Plus className="w-5 h-5 mb-1 text-cyan-400" />
+                <Plus className="w-5 h-5 mb-1 text-purple-300" />
                 <span className="text-[11px] font-bold">Add Game</span>
               </div>
             )}
@@ -456,7 +456,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={onOpenAddGame}
-                className="text-xs text-[#00A2FF] hover:text-white font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="text-xs text-[#8b5cf6] hover:text-white font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Custom Game</span>
@@ -478,7 +478,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       sounds.playLaunch();
                       onPlayGame(game);
                     }}
-                    className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#161c28] border border-slate-700/70 cursor-pointer shadow-lg"
+                    className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#181228] border border-slate-700/70 cursor-pointer shadow-lg"
                   >
                     <img
                       src={game.thumbnail}
@@ -508,9 +508,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div
                   key={`empty-${index}`}
                   onClick={onOpenAddGame}
-                  className="atlas-tile flex flex-col items-center justify-center aspect-square rounded-sm bg-[#161d2a]/50 border border-slate-800 hover:border-[#00A2FF] cursor-pointer text-slate-400 hover:text-white transition-all p-2 text-center"
+                  className="atlas-tile flex flex-col items-center justify-center aspect-square rounded-sm bg-[#161d2a]/50 border border-slate-800 hover:border-[#8b5cf6] cursor-pointer text-slate-400 hover:text-white transition-all p-2 text-center"
                 >
-                  <Plus className="w-6 h-6 text-[#00A2FF] mb-1" />
+                  <Plus className="w-6 h-6 text-[#8b5cf6] mb-1" />
                   <span className="text-xs font-bold uppercase">Add Game</span>
                 </div>
               );
@@ -541,7 +541,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               sounds.playSelect();
               onOpenSafetyModal();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141824]/90 hover:bg-[#1e2436] border border-emerald-600/40 shadow-lg text-emerald-300 hover:text-white transition-all cursor-pointer group focus:outline-none"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161024]/90 hover:bg-[#1e2436] border border-emerald-600/40 shadow-lg text-emerald-300 hover:text-white transition-all cursor-pointer group focus:outline-none"
             title="Teacher & School IT Safety Verification"
           >
             <ShieldCheck className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -556,9 +556,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             sounds.playSelect();
             onOpenSettings();
           }}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#141824]/90 hover:bg-[#1e2436] border border-slate-700/60 shadow-lg text-slate-300 hover:text-white transition-all cursor-pointer group focus:outline-none"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#161024]/90 hover:bg-[#1e2436] border border-slate-700/60 shadow-lg text-slate-300 hover:text-white transition-all cursor-pointer group focus:outline-none"
         >
-          <Settings className="w-4 h-4 text-cyan-400 group-hover:rotate-45 transition-transform" />
+          <Settings className="w-4 h-4 text-purple-300 group-hover:rotate-45 transition-transform" />
           <span className="text-xs font-bold tracking-wide">
             Settings
           </span>

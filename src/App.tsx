@@ -11,11 +11,16 @@ import {
   MusicTrack,
   MusicPlaylist,
   RepeatMode,
+  CatalogSourceSummary,
+  UnifiedCatalogItem,
 } from './types';
+import { fetchAllGameCatalogs } from './services/catalogService';
+import amethystCrystalBg from './assets/images/amethyst_crystal_bg_1798177361270.jpg';
 import { sounds } from './services/soundEffects';
 import { HeaderNav } from './components/HeaderNav';
 import { HomeScreen } from './components/HomeScreen';
 import { GamesScreen } from './components/GamesScreen';
+import { EmulatorsScreen } from './components/EmulatorsScreen';
 import { MusicScreen } from './components/MusicScreen';
 import { MusicPlayerBar } from './components/MusicPlayerBar';
 import { MusicPlaybackHost } from './components/MusicPlaybackHost';
@@ -76,42 +81,62 @@ import {
 export const PRESET_GAMES: CustomGame[] = [
   {
     id: 'game-boir',
-    title: 'The Binding of Isaac: Repentance+',
-    url: '/assets/aistudio/boir_a5687e3f.html',
-    thumbnail: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&auto=format&fit=crop&q=80',
+    title: 'The Binding of Isaac: Repentance',
+    originalTitle: 'The Binding of Isaac: Repentance',
+    url: 'https://truffled.lol/games/boi/index.html',
+    proxyPath: '/api/catalog/proxy/truffled/games/boi/index.html',
+    thumbnail: '/api/catalog/thumb?s=truffled&p=%2Fpng%2Fgames%2Fboir.webp',
+    fallbackThumbnail: 'https://truffled.lol/png/games/boir.webp',
     genre: 'Roguelike',
-    description: 'Top-down roguelike dungeon crawler. Isaac flees into the unknown depths facing hordes of monsters with bizarre treasures.',
+    description: 'Webport from Truffled. Top-down roguelike dungeon crawler ready to play directly in Amethyst.',
     addedAt: '2026-10-24T00:00:00.000Z',
     playedCount: 1,
     favorite: true,
     launchMode: 'direct',
     isPreset: true,
+    source: 'truffled',
+    sourceName: 'Truffled',
+    isWebport: true,
+    popular: true,
   },
   {
     id: 'game-geo',
     title: 'Geometry Dash',
-    url: '/assets/aistudio/geo_6223f732.html',
-    thumbnail: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
+    originalTitle: 'Geometry Dash',
+    url: 'https://truffled.lol/games/geo/index.html',
+    proxyPath: '/api/catalog/proxy/truffled/games/geo/index.html',
+    thumbnail: '/api/catalog/thumb?s=truffled&p=%2Fpng%2Fgames%2Fgd.webp',
+    fallbackThumbnail: 'https://truffled.lol/png/games/gd.webp',
     genre: 'Action',
-    description: 'Jump, fly, and flip your way through rhythm-based neon obstacles and geometric caverns with electronic soundtracks.',
+    description: 'Webport from Truffled. Jump, fly, and flip through rhythm-based geometric obstacles.',
     addedAt: '2026-10-24T00:00:00.000Z',
     playedCount: 0,
     favorite: true,
     launchMode: 'direct',
     isPreset: true,
+    source: 'truffled',
+    sourceName: 'Truffled',
+    isWebport: true,
+    popular: true,
   },
   {
     id: 'game-portal2',
     title: 'Portal 2',
-    url: '/assets/aistudio/portal2_c65bf430.html',
-    thumbnail: 'https://images.unsplash.com/photo-1579373903781-fd5c0c30c4cd?w=600&auto=format&fit=crop&q=80',
+    originalTitle: 'Portal 2',
+    url: 'https://truffled.lol/games/portal2/portal2/index.html',
+    proxyPath: '/api/catalog/proxy/truffled/games/portal2/portal2/index.html',
+    thumbnail: '/api/catalog/thumb?s=truffled&p=%2Fpng%2Fgames%2Fp2.webp',
+    fallbackThumbnail: 'https://truffled.lol/png/games/p2.webp',
     genre: 'Puzzle',
-    description: 'Aperture Science first-person puzzle platformer. Navigate mind-bending test chambers using dual quantum portal technology.',
+    description: 'HTML5 Game from Truffled. Navigate Aperture Science test chambers using quantum portal technology.',
     addedAt: '2026-10-24T00:00:00.000Z',
     playedCount: 0,
     favorite: true,
     launchMode: 'direct',
     isPreset: true,
+    source: 'truffled',
+    sourceName: 'Truffled',
+    popular: true,
   },
 ];
 
@@ -123,6 +148,10 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<NavTab>('HOME');
   const [activeGame, setActiveGame] = useState<CustomGame | null>(null);
   const [addGameOpen, setAddGameOpen] = useState(false);
+  const [catalogItems, setCatalogItems] = useState<UnifiedCatalogItem[]>([]);
+  const [catalogSources, setCatalogSources] = useState<CatalogSourceSummary[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [friendBrowserOpen, setFriendBrowserOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tabCloakOpen, setTabCloakOpen] = useState(false);
@@ -173,6 +202,25 @@ export default function App() {
     testConnection().catch(console.warn);
   }, []);
 
+  // Load live multi-source game catalogs (Truffled, GN-Math, Selenite, 3kh0) into the regular library
+  const loadGameCatalogs = useCallback(async (forceRefresh = false) => {
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const data = await fetchAllGameCatalogs(forceRefresh);
+      setCatalogItems(data.items);
+      setCatalogSources(data.sources);
+    } catch (err: any) {
+      setCatalogError(err?.message || 'Unable to reach live game catalogs right now.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadGameCatalogs(false);
+  }, [loadGameCatalogs]);
+
   // User Profile & Authentication State (Checks saved session first)
   const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
     try {
@@ -194,12 +242,14 @@ export default function App() {
       if (saved) {
         const parsed: CustomGame[] = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          // Keep genuine user custom games (not old synthetic /games/ placeholders)
+          // Keep genuine user custom & Truffled games (only prune old local synthetic /games/ placeholders)
           const userCustoms = parsed.filter((g) => {
             const u = (g.url || '').toLowerCase();
             const id = (g.id || '').toLowerCase();
+            const isTruffledOrRemote =
+              g.source === 'truffled' || u.startsWith('https://') || u.startsWith('http://');
             if (
-              u.includes('/games/') ||
+              (!isTruffledOrRemote && u.startsWith('/games/')) ||
               id === 'game-2048' ||
               id === 'game-hextris' ||
               id === 'game-snake' ||
@@ -518,7 +568,7 @@ export default function App() {
       id: `friend-${Date.now()}`,
       username: req.fromUser,
       status: 'online',
-      avatarBg: '#00A2FF',
+      avatarBg: '#8b5cf6',
       avatarPic: req.fromPic || MISSING_TEXTURE_DATA_URL,
       addedAt: new Date().toISOString(),
     };
@@ -787,9 +837,15 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#070a10] text-white overflow-x-hidden font-sans">
-      {/* Ambient Blue Glow Background */}
+    <div className="relative min-h-screen flex flex-col bg-[#0b0912] text-white overflow-x-hidden font-sans">
+      {/* Ambient Amethyst Crystal Backdrop */}
       <div className="atlas-neon-grid" />
+      <img
+        src={amethystCrystalBg}
+        alt=""
+        aria-hidden="true"
+        className="fixed inset-0 w-full h-full object-cover object-right-bottom opacity-35 pointer-events-none z-0 select-none"
+      />
 
       {/* Panic / Stealth Camouflage Screen */}
       {stealthActive && <StealthView onExit={() => setStealthActive(false)} />}
@@ -892,12 +948,19 @@ export default function App() {
         {currentTab === 'GAMES' && (
           <GamesScreen
             games={games}
+            catalogItems={catalogItems}
+            catalogSources={catalogSources}
+            catalogLoading={catalogLoading}
+            catalogError={catalogError}
+            onRefreshCatalogs={() => loadGameCatalogs(true)}
             onPlayGame={handlePlayGame}
             onOpenAddGame={() => setAddGameOpen(true)}
             onDeleteGame={handleDeleteGame}
             onClearCustomGames={handleClearCustomGames}
           />
         )}
+
+        {currentTab === 'EMULATORS' && <EmulatorsScreen />}
 
         {currentTab === 'MUSIC' && (
           <MusicScreen
@@ -958,6 +1021,10 @@ export default function App() {
       {addGameOpen && (
         <AddGameModal
           onAddGame={handleAddGame}
+          onOpenTruffledBrowser={() => {
+            setAddGameOpen(false);
+            setCurrentTab('GAMES');
+          }}
           onClose={() => setAddGameOpen(false)}
         />
       )}
@@ -1127,7 +1194,7 @@ export default function App() {
                 "{streamLimitModal.stream.title}"
               </div>
               <div className="text-[11px] text-slate-400">
-                Playing: <span className="text-cyan-400 font-semibold">{streamLimitModal.stream.gameTitle}</span>
+                Playing: <span className="text-purple-300 font-semibold">{streamLimitModal.stream.gameTitle}</span>
               </div>
               <p className="text-[11px] text-slate-300/90 pt-1 leading-relaxed">
                 You can only have 1 stream open at a time. To start a different game stream, please end your current broadcast first or open your active stream.
@@ -1149,7 +1216,7 @@ export default function App() {
                   setStreamLimitModal({ open: false, stream: null });
                   if (s) setWatchingStream(s);
                 }}
-                className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-500/40 text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/40 text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Tv className="w-3.5 h-3.5" />
                 <span>View My Stream</span>
@@ -1208,7 +1275,7 @@ export default function App() {
 
             <div className="p-3.5 bg-red-950/50 border border-red-700/60 rounded-xl space-y-2 text-xs text-red-200 leading-relaxed">
               <p>
-                Are you sure you want to delete <strong className="text-white font-bold">@{userProfile.gamertag}</strong> from the Atlas cloud network?
+                Are you sure you want to delete <strong className="text-white font-bold">@{userProfile.gamertag}</strong> from the Amethyst cloud network?
               </p>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-red-300/90 pt-1">
                 <li>Your profile and login credentials will be permanently erased.</li>

@@ -261,7 +261,7 @@ export const registerAccountAsync = async (
     console.error('Cloud registration error:', err);
     return {
       success: false,
-      error: err?.message || 'Failed to register account on the Atlas network.',
+      error: err?.message || 'Failed to register account on the Amethyst network.',
     };
   }
 };
@@ -295,7 +295,7 @@ export const updateUserProfileAsync = async (
     const accountRef = doc(db, 'accounts', cleanLower);
     const snap = await getDoc(accountRef);
     if (!snap.exists()) {
-      return { success: false, error: 'Account record not found on Atlas cloud network.' };
+      return { success: false, error: 'Account record not found on Amethyst cloud network.' };
     }
     await updateDoc(accountRef, { gamerpic: nextPic });
 
@@ -346,7 +346,7 @@ export const updateUserProfileAsync = async (
     console.error('updateUserProfileAsync error:', err);
     return {
       success: false,
-      error: err?.message || 'Failed to save custom profile picture to Atlas cloud.',
+      error: err?.message || 'Failed to save custom profile picture to Amethyst cloud.',
     };
   }
 };
@@ -627,10 +627,10 @@ function mapAccountToNetworkUser(data: RegisteredAccount): NetworkUser {
   return {
     username: data.username,
     avatarPic: sanitizeAvatarUrl(data.gamerpic),
-    avatarBg: '#00A2FF',
+    avatarBg: '#8b5cf6',
     status: presence.status,
     currentGame: presence.currentGame,
-    bio: 'Registered Atlas player.',
+    bio: 'Registered Amethyst player.',
     isRegisteredUser: true,
   };
 }

@@ -265,7 +265,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                 }}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'browse'
-                    ? 'bg-[#00A2FF] text-white'
+                    ? 'bg-[#8b5cf6] text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -279,7 +279,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                 }}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   activeTab === 'added'
-                    ? 'bg-[#00A2FF] text-white'
+                    ? 'bg-[#8b5cf6] text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -359,7 +359,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Search Isaac mods, paste a Workshop link, or enter a mod ID..."
-                    className="w-full bg-[#0c101a] text-white text-sm pl-10 pr-4 py-2 rounded-lg border border-[#2a334a] focus:outline-none focus:border-[#00A2FF]"
+                    className="w-full bg-[#0c101a] text-white text-sm pl-10 pr-4 py-2 rounded-lg border border-[#2a334a] focus:outline-none focus:border-[#8b5cf6]"
                   />
                 </div>
 
@@ -371,7 +371,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                     setPage(1);
                   }}
                   aria-label="Sort Isaac mods"
-                  className="bg-[#0c101a] text-slate-200 text-xs font-medium px-3 py-2 rounded-lg border border-[#2a334a] focus:outline-none focus:border-[#00A2FF] cursor-pointer"
+                  className="bg-[#0c101a] text-slate-200 text-xs font-medium px-3 py-2 rounded-lg border border-[#2a334a] focus:outline-none focus:border-[#8b5cf6] cursor-pointer"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -382,7 +382,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
 
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#00A2FF] hover:bg-[#19adff] text-white text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-4 py-2 bg-[#8b5cf6] hover:bg-[#19adff] text-white text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Search Mods
                 </button>
@@ -530,7 +530,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                               className="px-3 py-2 bg-[#1c2438] hover:bg-[#25304a] text-slate-200 text-xs font-semibold rounded-lg border border-[#2e3a58] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                               title="Download .zip to drag and drop onto Isaac's IMPORT MOD screen"
                             >
-                              <Download className="w-3.5 h-3.5 text-cyan-400" />
+                              <Download className="w-3.5 h-3.5 text-purple-300" />
                               <span>Download .zip</span>
                             </a>
                           </>
@@ -571,7 +571,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                   type="button"
                   disabled={page <= 1 || isSearching}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 bg-[#1b2234] hover:bg-[#242e47] disabled:opacity-40 text-slate-200 text-xs font-semibold rounded-lg border border-[#2c3754] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3 py-1.5 bg-[#1e1632] hover:bg-[#242e47] disabled:opacity-40 text-slate-200 text-xs font-semibold rounded-lg border border-[#2c3754] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Previous</span>
@@ -580,7 +580,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                   type="button"
                   disabled={!hasMore || isSearching}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-3 py-1.5 bg-[#1b2234] hover:bg-[#242e47] disabled:opacity-40 text-slate-200 text-xs font-semibold rounded-lg border border-[#2c3754] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3 py-1.5 bg-[#1e1632] hover:bg-[#242e47] disabled:opacity-40 text-slate-200 text-xs font-semibold rounded-lg border border-[#2c3754] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -612,7 +612,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
               <div className="w-full h-2 bg-[#0b0f18] rounded-full overflow-hidden border border-[#232c42]">
                 <div
                   className={`h-full transition-all ${
-                    totalAddedBytes > BUDGET_BYTES ? 'bg-red-500' : 'bg-[#00A2FF]'
+                    totalAddedBytes > BUDGET_BYTES ? 'bg-red-500' : 'bg-[#8b5cf6]'
                   }`}
                   style={{ width: `${budgetPct}%` }}
                 />
@@ -630,7 +630,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('browse')}
-                    className="px-4 py-2 bg-[#00A2FF] hover:bg-[#19adff] text-white text-xs font-bold rounded-lg cursor-pointer"
+                    className="px-4 py-2 bg-[#8b5cf6] hover:bg-[#19adff] text-white text-xs font-bold rounded-lg cursor-pointer"
                   >
                     Browse Isaac Workshop
                   </button>
@@ -674,7 +674,7 @@ export const IsaacWorkshopModal: React.FC<IsaacWorkshopModalProps> = ({
                           href={`/api/isaac/workshop/zip/${mod.id}`}
                           className="px-3 py-2 bg-[#1c2438] hover:bg-[#25304a] text-slate-200 text-xs font-semibold rounded-lg border border-[#2e3a58] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         >
-                          <Download className="w-3.5 h-3.5 text-cyan-400" />
+                          <Download className="w-3.5 h-3.5 text-purple-300" />
                           <span>Download .zip</span>
                         </a>
                         <button

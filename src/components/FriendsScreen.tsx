@@ -68,7 +68,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
             <div>
               <h3 className="text-sm font-bold text-white">Guest Mode Active</h3>
               <p className="text-xs text-amber-300/80">
-                Guests cannot add friends. Create or log into an Atlas account to add and manage your friends list!
+                Guests cannot add friends. Create or log into an Amethyst account to add and manage your friends list!
               </p>
             </div>
           </div>
@@ -87,7 +87,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-wider flex items-center gap-3">
-            <Users className="w-7 h-7 text-cyan-400" />
+            <Users className="w-7 h-7 text-purple-300" />
             <span>Friends Network</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-400">
@@ -107,7 +107,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
         ) : (
           <button
             onClick={handleAddClick}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#00A2FF] hover:bg-blue-600 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg transition-all active:scale-95 w-fit cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg transition-all active:scale-95 w-fit cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
             <span>Open Friend Browser</span>
@@ -117,16 +117,16 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
 
       {/* Incoming Requests Banner */}
       {incomingRequests.length > 0 && !isGuest && (
-        <div className="mb-6 p-4 rounded-xl bg-cyan-950/40 border border-cyan-700/60 flex items-center justify-between">
+        <div className="mb-6 p-4 rounded-xl bg-purple-950/40 border border-purple-500/60 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-xs">
+            <div className="w-8 h-8 rounded-full bg-purple-950/20 text-purple-300 flex items-center justify-center font-bold text-xs">
               {incomingRequests.length}
             </div>
             <div>
               <div className="text-xs font-bold text-white">
                 You have {incomingRequests.length} pending friend request{incomingRequests.length > 1 ? 's' : ''}!
               </div>
-              <div className="text-[11px] text-cyan-300/80">
+              <div className="text-[11px] text-purple-300/80">
                 Review and accept them to add players to your friend list.
               </div>
             </div>
@@ -137,7 +137,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
               sounds.playSelect();
               setFilter('requests');
             }}
-            className="px-3.5 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold rounded-lg transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-600 text-black text-xs font-bold rounded-lg transition-colors cursor-pointer"
           >
             View Requests
           </button>
@@ -153,11 +153,11 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search friends by username..."
-            className="w-full bg-[#151c28] text-white text-xs pl-9 pr-3 py-2.5 rounded-xl border border-slate-700/70 focus:outline-none focus:border-[#00A2FF]"
+            className="w-full bg-[#181228] text-white text-xs pl-9 pr-3 py-2.5 rounded-xl border border-slate-700/70 focus:outline-none focus:border-[#8b5cf6]"
           />
         </div>
 
-        <div className="flex items-center gap-2 bg-[#141a26] p-1 rounded-xl border border-slate-800">
+        <div className="flex items-center gap-2 bg-[#171126] p-1 rounded-xl border border-slate-800">
           {[
             { key: 'all', label: `All Friends (${friends.length})` },
             { key: 'online', label: `Online (${friends.filter((f) => f.status !== 'offline').length})` },
@@ -172,7 +172,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
               }}
               className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                 filter === tab.key
-                  ? 'bg-[#00A2FF] text-white'
+                  ? 'bg-[#8b5cf6] text-white'
                   : 'text-slate-400 hover:text-white hover:bg-[#1e2638]'
               }`}
             >
@@ -197,7 +197,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
               {incomingRequests.map((req) => (
                 <div
                   key={req.id}
-                  className="p-3.5 bg-[#151c28] rounded-xl border border-slate-700 flex items-center justify-between"
+                  className="p-3.5 bg-[#181228] rounded-xl border border-slate-700 flex items-center justify-between"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full overflow-hidden bg-black border border-slate-700 shrink-0">
@@ -212,7 +212,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
                     </div>
                     <div>
                       <h3 className="text-xs font-bold text-white">{req.fromUser}</h3>
-                      <span className="text-[10px] text-cyan-400">Wants to be your friend</span>
+                      <span className="text-[10px] text-purple-300">Wants to be your friend</span>
                     </div>
                   </div>
 
@@ -247,13 +247,13 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
           <p className="text-slate-300 font-bold mb-1">No friends in this view</p>
           <p className="text-slate-400 text-xs mb-4">
             {friends.length === 0
-              ? 'Your friends list is currently empty. Open the Friend Browser to find and request players on Atlas!'
+              ? 'Your friends list is currently empty. Open the Friend Browser to find and request players on Amethyst!'
               : 'No friends match the selected filter.'}
           </p>
           {!isGuest && (
             <button
               onClick={handleAddClick}
-              className="px-5 py-2 bg-[#00A2FF] hover:bg-blue-600 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" /> Open Friend Browser
             </button>
@@ -264,7 +264,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
           {filtered.map((friend) => (
             <div
               key={friend.id}
-              className="p-4 bg-[#151c28] rounded-xl border border-slate-800/80 shadow-md flex items-center justify-between group hover:border-slate-700 transition-all"
+              className="p-4 bg-[#181228] rounded-xl border border-slate-800/80 shadow-md flex items-center justify-between group hover:border-slate-700 transition-all"
             >
               <div className="flex items-center gap-3">
                 <div
@@ -290,9 +290,9 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
 
                   {/* Status dot indicator */}
                   <div
-                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#151c28] ${
+                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#181228] ${
                       friend.status === 'playing'
-                        ? 'bg-cyan-400 ring-1 ring-cyan-300'
+                        ? 'bg-purple-600 ring-1 ring-purple-500'
                         : friend.status === 'online'
                         ? 'bg-emerald-400 ring-1 ring-emerald-300'
                         : 'bg-slate-500'
@@ -306,7 +306,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
                   </h3>
                   <div className="text-xs text-slate-400">
                     {friend.status === 'playing' ? (
-                      <span className="text-cyan-400 font-semibold truncate block max-w-[130px]">
+                      <span className="text-purple-300 font-semibold truncate block max-w-[130px]">
                         Playing {friend.currentGame}
                       </span>
                     ) : friend.status === 'online' ? (
@@ -393,7 +393,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
       {/* Unfriend Confirmation Modal */}
       {friendToUnfriend && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm select-none">
-          <div className="w-full max-w-sm bg-[#161c28] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden p-5">
+          <div className="w-full max-w-sm bg-[#181228] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden p-5">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2 text-red-400 font-black text-sm uppercase tracking-wider">
                 <AlertTriangle className="w-4 h-4 text-red-400" />

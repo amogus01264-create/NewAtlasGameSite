@@ -53,7 +53,7 @@ Inner mitochondrial cristae membrane. High-energy electrons pass through the ele
       {/* Google Docs Style Header */}
       <div className="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-blue-600 rounded-sm flex items-center justify-center text-white shadow-xs">
+          <div className="w-9 h-9 bg-violet-600 rounded-sm flex items-center justify-center text-white shadow-xs">
             <FileText className="w-5 h-5" />
           </div>
           <div>
@@ -84,7 +84,7 @@ Inner mitochondrial cristae membrane. High-energy electrons pass through the ele
             <span>Last edit was 2 mins ago</span>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-100/70 text-blue-700 text-xs font-semibold rounded-full border border-blue-200">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-100/70 text-violet-700 text-xs font-semibold rounded-full border border-violet-200">
             <Share2 className="w-3.5 h-3.5" />
             <span>Share</span>
           </div>

@@ -36,7 +36,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
 }) => {
   const [streamTitle, setStreamTitle] = useState(
     currentGame
-      ? `Streaming ${currentGame.title} on Atlas`
+      ? `Streaming ${currentGame.title} on Amethyst`
       : `${userProfile.gamertag}'s Live Game Broadcast`
   );
   const [selectedGameTitle, setSelectedGameTitle] = useState(
@@ -77,7 +77,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
       onClose();
     } catch (err: any) {
       console.error('Failed to start stream:', err);
-      setErrorMessage(err?.message || 'Unable to start Atlas website broadcast. Please try again.');
+      setErrorMessage(err?.message || 'Unable to start Amethyst website broadcast. Please try again.');
       sounds.playBack();
     } finally {
       setIsStarting(false);
@@ -86,9 +86,9 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
-      <div className="relative w-full max-w-lg bg-[#141824] border border-[#2b3144] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-lg bg-[#161024] border border-[#32254c] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#1a2030] border-b border-[#2b3144]">
+        <div className="flex items-center justify-between px-6 py-4 bg-[#1e1630] border-b border-[#32254c]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500">
               <Radio className="w-4 h-4 animate-pulse" />
@@ -101,7 +101,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400">
-                Stream your gameplay live to friends or the entire Atlas community.
+                Stream your gameplay live to friends or the entire Amethyst community.
               </p>
             </div>
           </div>
@@ -110,7 +110,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
               sounds.playBack();
               onClose();
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#252c40] hover:bg-[#303a54] transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#281e40] hover:bg-[#303a54] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -137,20 +137,20 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
           {/* Game Selection */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Gamepad2 className="w-3.5 h-3.5 text-cyan-400" />
+              <Gamepad2 className="w-3.5 h-3.5 text-purple-300" />
               <span>Game Being Streamed</span>
             </label>
             <select
               value={selectedGameTitle}
               onChange={(e) => setSelectedGameTitle(e.target.value)}
-              className="w-full bg-[#10141f] text-white text-xs px-3.5 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-cyan-400 font-semibold"
+              className="w-full bg-[#10141f] text-white text-xs px-3.5 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-purple-500 font-semibold"
             >
               {availableGames.map((g) => (
                 <option key={g.id} value={g.title}>
                   {g.title}
                 </option>
               ))}
-              <option value="Atlas Website">Atlas Website / Arcade</option>
+              <option value="Amethyst Website">Amethyst Website / Games</option>
             </select>
           </div>
 
@@ -169,19 +169,19 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
                 }}
                 className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-1.5 ${
                   visibility === 'friends'
-                    ? 'bg-cyan-950/40 border-cyan-500 shadow-[0_0_12px_rgba(0,162,255,0.25)] ring-1 ring-cyan-500/50'
+                    ? 'bg-purple-950/40 border-purple-500 shadow-[0_0_12px_rgba(0,162,255,0.25)] ring-1 ring-purple-500/50'
                     : 'bg-[#151a28] hover:bg-[#1c2336] border-slate-800 text-slate-400'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-cyan-400" />
+                    <Users className="w-4 h-4 text-purple-300" />
                     <span className="text-xs font-bold text-white">Only Friends</span>
                   </div>
-                  {visibility === 'friends' && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                  {visibility === 'friends' && <Check className="w-3.5 h-3.5 text-purple-300" />}
                 </div>
                 <p className="text-[10px] text-slate-400 leading-relaxed">
-                  Private stream: Only players in your Atlas friends list can discover and watch.
+                  Private stream: Only players in your Amethyst friends list can discover and watch.
                 </p>
               </button>
 
@@ -206,7 +206,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
                   {visibility === 'public' && <Check className="w-3.5 h-3.5 text-red-400" />}
                 </div>
                 <p className="text-[10px] text-slate-400 leading-relaxed">
-                  Public stream: Appears on the global Atlas Streams feed for anyone to tune in.
+                  Public stream: Appears on the global Amethyst Streams feed for anyone to tune in.
                 </p>
               </button>
             </div>
@@ -214,9 +214,9 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
 
           {/* Info Banner */}
           <div className="p-3 bg-[#111624] rounded-xl border border-slate-800 flex items-start gap-2.5 text-slate-400 text-xs leading-relaxed">
-            <Tv className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+            <Tv className="w-4 h-4 text-purple-300 shrink-0 mt-0.5" />
             <div>
-              Streams directly from the <strong>Atlas website</strong> at 30 FPS — no browser screen picker popup and external apps are never captured.
+              Streams directly from the <strong>Amethyst website</strong> at 30 FPS — no browser screen picker popup and external apps are never captured.
             </div>
           </div>
 
@@ -228,7 +228,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
                 <span>You can only have 1 stream open at a time</span>
               </div>
               <p className="text-[11px] text-red-300/90 leading-tight">
-                You already have an active broadcast: <strong className="text-white">"{activeStream.title}"</strong>. Atlas limits players to 1 stream at a time. Please end your current broadcast before starting another.
+                You already have an active broadcast: <strong className="text-white">"{activeStream.title}"</strong>. Amethyst limits players to 1 stream at a time. Please end your current broadcast before starting another.
               </p>
               {onEndExistingStream && (
                 <button
@@ -261,7 +261,7 @@ export const StartStreamModal: React.FC<StartStreamModalProps> = ({
             {isStarting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Starting Atlas Tab Stream...</span>
+                <span>Starting Amethyst Tab Stream...</span>
               </>
             ) : activeStream && activeStream.status === 'live' ? (
               <>

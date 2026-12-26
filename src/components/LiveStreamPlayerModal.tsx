@@ -228,7 +228,7 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
                   <Radio className="w-2.5 h-2.5" /> LIVE
                 </span>
                 {stream.visibility === 'friends' ? (
-                  <span className="text-[10px] bg-cyan-950/80 border border-cyan-800 text-cyan-300 px-1.5 py-0.2 rounded font-bold shrink-0 flex items-center gap-1">
+                  <span className="text-[10px] bg-purple-950/80 border border-purple-500 text-purple-300 px-1.5 py-0.2 rounded font-bold shrink-0 flex items-center gap-1">
                     <Users className="w-2.5 h-2.5" /> Friends Only
                   </span>
                 ) : (
@@ -240,7 +240,7 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
               <div className="text-xs text-slate-300 font-semibold truncate flex items-center gap-2 mt-0.5">
                 <span className="text-white font-bold truncate">{stream.title}</span>
                 <span className="text-slate-500">·</span>
-                <span className="text-cyan-400 font-bold shrink-0 flex items-center gap-1">
+                <span className="text-purple-300 font-bold shrink-0 flex items-center gap-1">
                   <Gamepad2 className="w-3 h-3" /> {stream.gameTitle}
                 </span>
               </div>
@@ -346,8 +346,8 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
                 <Eye className="w-3 h-3 text-red-400" /> {stream.viewerCount || 1}
               </span>
               {isStreamer && (
-                <span className="px-2.5 py-1 bg-cyan-600/90 text-white text-xs font-bold rounded-lg backdrop-blur-sm">
-                  ★ Streaming Atlas Website
+                <span className="px-2.5 py-1 bg-purple-950/90 text-white text-xs font-bold rounded-lg backdrop-blur-sm">
+                  ★ Streaming Amethyst Website
                 </span>
               )}
             </div>
@@ -358,7 +358,7 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
                 {/* Audio Mute/Unmute */}
                 <button
                   onClick={() => setIsMuted(!isMuted)}
-                  className="p-1.5 text-white hover:text-cyan-400 transition-colors cursor-pointer"
+                  className="p-1.5 text-white hover:text-purple-300 transition-colors cursor-pointer"
                   title={isMuted ? 'Unmute' : 'Mute'}
                 >
                   {isMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
@@ -374,7 +374,7 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
                 </span>
                 <button
                   onClick={toggleFullscreen}
-                  className="p-1.5 text-white hover:text-cyan-400 transition-colors cursor-pointer"
+                  className="p-1.5 text-white hover:text-purple-300 transition-colors cursor-pointer"
                   title="Fullscreen"
                 >
                   <Maximize2 className="w-4 h-4" />
@@ -388,7 +388,7 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
             {/* Chat Header */}
             <div className="px-4 py-3 bg-[#151a28] border-b border-[#232a3d] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-cyan-400" />
+                <MessageSquare className="w-4 h-4 text-purple-300" />
                 <span className="text-xs font-black uppercase tracking-wider text-white">
                   Stream Chat
                 </span>
@@ -424,7 +424,7 @@ export const LiveStreamPlayerModal: React.FC<LiveStreamPlayerModalProps> = ({
                             isMsgHost
                               ? 'text-red-400 font-extrabold'
                               : isMsgSelf
-                              ? 'text-cyan-400'
+                              ? 'text-purple-300'
                               : 'text-slate-300'
                           }`}
                         >

@@ -27,8 +27,8 @@ export interface PresetInfo {
 export const CLOAK_PRESETS: PresetInfo[] = [
   {
     id: 'none',
-    label: 'Atlas Default (No Cloak)',
-    title: 'Atlas - Unblocked Gaming Network',
+    label: 'Amethyst Default (No Cloak)',
+    title: 'Amethyst - Games, Music & Live Streams',
     iconUrl: '/favicon.ico',
     badge: 'Original',
   },
@@ -137,7 +137,7 @@ export function applyTabCloak(config: TabCloakConfig): void {
   if (typeof document === 'undefined') return;
 
   if (config.preset === 'none') {
-    document.title = 'Atlas - Unblocked Gaming Network';
+    document.title = 'Amethyst - Games, Music & Live Streams';
     setFavicon('/favicon.ico');
     return;
   }

@@ -126,7 +126,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <Music2 className="w-5 h-5 text-cyan-400" />
+              <Music2 className="w-5 h-5 text-purple-300" />
             )}
           </div>
 
@@ -171,7 +171,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
               type="button"
               onClick={onToggleShuffle}
               className={`p-1 rounded transition-colors cursor-pointer ${
-                shuffle ? 'text-[#00A2FF]' : 'text-slate-400 hover:text-white'
+                shuffle ? 'text-[#8b5cf6]' : 'text-slate-400 hover:text-white'
               }`}
               title={shuffle ? 'Shuffle On' : 'Shuffle Off'}
             >
@@ -190,7 +190,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
             <button
               type="button"
               onClick={onTogglePlay}
-              className="w-9 h-9 rounded-full bg-white hover:bg-slate-200 text-[#070a10] flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-full bg-white hover:bg-slate-200 text-[#0b0912] flex items-center justify-center shadow-lg transition-transform active:scale-95 cursor-pointer shrink-0"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isBuffering ? (
@@ -215,7 +215,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
               type="button"
               onClick={onCycleRepeat}
               className={`p-1 rounded transition-colors cursor-pointer ${
-                repeat !== 'off' ? 'text-[#00A2FF]' : 'text-slate-400 hover:text-white'
+                repeat !== 'off' ? 'text-[#8b5cf6]' : 'text-slate-400 hover:text-white'
               }`}
               title={
                 repeat === 'one'
@@ -237,7 +237,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
             <div className="relative flex-1 h-4 flex items-center group">
               <div className="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
                 <div
-                  className="h-full bg-[#00A2FF] group-hover:bg-cyan-300 transition-colors"
+                  className="h-full bg-[#8b5cf6] group-hover:bg-purple-600 transition-colors"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -285,7 +285,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#141c2c] hover:bg-[#1c273d] border border-slate-700/70 text-xs font-semibold text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Open Music Queue"
           >
-            <ListMusic className="w-3.5 h-3.5 text-[#00A2FF]" />
+            <ListMusic className="w-3.5 h-3.5 text-[#8b5cf6]" />
             <span>Queue</span>
             <span className="font-mono tabular-nums text-slate-400">({queueCount})</span>
           </button>
@@ -310,7 +310,7 @@ export const MusicPlayerBar: React.FC<MusicPlayerBarProps> = ({
               value={isMuted ? 0 : volume}
               onChange={(e) => onChangeVolume(Number(e.target.value))}
               aria-label="Music volume"
-              className="w-full accent-[#00A2FF] cursor-pointer h-1"
+              className="w-full accent-[#8b5cf6] cursor-pointer h-1"
             />
           </div>
         </div>

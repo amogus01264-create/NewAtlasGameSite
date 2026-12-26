@@ -230,9 +230,9 @@ export async function startScreenCapture(): Promise<MediaStream> {
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(0, 74, W, 1);
 
-    ctx.fillStyle = '#00A2FF';
+    ctx.fillStyle = '#8b5cf6';
     ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.fillText('ATLAS', 44, 46);
+    ctx.fillText('AMETHYST', 44, 46);
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 16px system-ui, sans-serif';
@@ -247,7 +247,7 @@ export async function startScreenCapture(): Promise<MediaStream> {
       ctx.font = 'bold 15px system-ui, sans-serif';
       ctx.fillText(tab, tx, 45);
       if (active) {
-        ctx.fillStyle = '#00A2FF';
+        ctx.fillStyle = '#8b5cf6';
         ctx.fillRect(tx, 58, ctx.measureText(tab).width, 3);
       }
       tx += 105;
@@ -287,7 +287,7 @@ export async function startScreenCapture(): Promise<MediaStream> {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '18px system-ui, sans-serif';
       ctx.fillText(
-        'Playing inside the Atlas Arcade browser stage (website-only stream).',
+        'Playing inside the Amethyst browser stage (website-only stream).',
         104,
         290
       );
@@ -296,13 +296,13 @@ export async function startScreenCapture(): Promise<MediaStream> {
       const t = Date.now() / 220;
       for (let i = 0; i < 24; i++) {
         const barH = 22 + Math.round(Math.abs(Math.sin(t + i * 0.45)) * 78);
-        ctx.fillStyle = i % 3 === 0 ? '#00A2FF' : '#00B06F';
+        ctx.fillStyle = i % 3 === 0 ? '#8b5cf6' : '#00B06F';
         ctx.fillRect(104 + i * 24, 480 - barH, 14, barH);
       }
     } else {
-      ctx.fillStyle = '#00A2FF';
+      ctx.fillStyle = '#8b5cf6';
       ctx.font = 'bold 15px system-ui, sans-serif';
-      ctx.fillText(`ATLAS WEBSITE · ${state.currentTab} VIEW`, 104, 180);
+      ctx.fillText(`AMETHYST WEBSITE · ${state.currentTab} VIEW`, 104, 180);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 38px system-ui, sans-serif';
@@ -311,7 +311,7 @@ export async function startScreenCapture(): Promise<MediaStream> {
           ? 'Browsing Ad-Free Multi-Site Music'
           : state.currentTab === 'GAMES'
             ? `Browsing Game Library (${state.gamesCount} Games)`
-            : `Live in Atlas ${state.currentTab}`,
+            : `Live in Amethyst ${state.currentTab}`,
         104,
         242
       );
@@ -319,7 +319,7 @@ export async function startScreenCapture(): Promise<MediaStream> {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '18px system-ui, sans-serif';
       ctx.fillText(
-        'Launch any game or browse Atlas — viewers automatically see your live website activity.',
+        'Launch any game or browse Amethyst — viewers automatically see your live website activity.',
         104,
         290
       );
@@ -431,7 +431,7 @@ export async function createLiveStream(
     streamer: user.gamertag,
     streamerPic: cleanPic,
     title: title.trim() || `${user.gamertag}'s ${gameTitle} Stream`,
-    gameTitle: gameTitle || 'Atlas Arcade',
+    gameTitle: gameTitle || 'Amethyst',
     visibility,
     status: 'live',
     startedAt: new Date().toISOString(),

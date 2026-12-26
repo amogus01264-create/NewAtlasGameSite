@@ -59,13 +59,13 @@ export const StreamsScreen: React.FC<StreamsScreenProps> = ({
           </div>
           <div>
             <h1 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
-              <span>Atlas Live Streams</span>
+              <span>Amethyst Live Streams</span>
               <span className="text-[10px] bg-red-600 text-white font-extrabold px-2 py-0.5 rounded-full uppercase">
                 {streams.length} Live
               </span>
             </h1>
             <p className="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
-              Broadcast your Atlas website session live with audio to your friends or the entire Atlas network — external apps and screens are never shared.
+              Broadcast your Amethyst website session live with audio to your friends or the entire Amethyst network — external apps and screens are never shared.
             </p>
           </div>
         </div>
@@ -102,7 +102,7 @@ export const StreamsScreen: React.FC<StreamsScreenProps> = ({
             }}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
               filter === 'friends'
-                ? 'bg-cyan-600 text-white'
+                ? 'bg-purple-600 text-white'
                 : 'bg-[#151a28] text-slate-400 hover:text-white'
             }`}
           >
@@ -186,7 +186,7 @@ export const StreamsScreen: React.FC<StreamsScreenProps> = ({
 
                 <div className="absolute top-2.5 right-2.5">
                   {item.visibility === 'friends' ? (
-                    <span className="px-2 py-0.5 bg-cyan-950/90 border border-cyan-800 text-cyan-300 text-[9px] font-bold rounded uppercase flex items-center gap-1 shadow-md">
+                    <span className="px-2 py-0.5 bg-purple-950/90 border border-purple-500 text-purple-300 text-[9px] font-bold rounded uppercase flex items-center gap-1 shadow-md">
                       <Users className="w-2.5 h-2.5" /> Friends
                     </span>
                   ) : (
@@ -221,7 +221,7 @@ export const StreamsScreen: React.FC<StreamsScreenProps> = ({
                   <div className="text-[11px] text-slate-400 font-semibold truncate mt-0.5">
                     {item.streamer}
                   </div>
-                  <div className="text-[10px] text-cyan-400 font-bold truncate mt-1 flex items-center gap-1">
+                  <div className="text-[10px] text-purple-300 font-bold truncate mt-1 flex items-center gap-1">
                     <Gamepad2 className="w-3 h-3" /> {item.gameTitle}
                   </div>
                 </div>

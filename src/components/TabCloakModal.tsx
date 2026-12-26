@@ -92,7 +92,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
   const previewTitle =
     selectedPreset === 'custom'
       ? customTitle || 'New Tab'
-      : activePresetInfo?.title || 'Atlas - Unblocked Gaming Network';
+      : activePresetInfo?.title || 'Amethyst - Games, Music & Live Streams';
   const previewIcon =
     selectedPreset === 'custom'
       ? customIcon || '/favicon.ico'
@@ -100,11 +100,11 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
-      <div className="relative w-full max-w-lg bg-[#141824] border border-[#2b3144] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-lg bg-[#161024] border border-[#32254c] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#1a2030] border-b border-[#2b3144]">
+        <div className="flex items-center justify-between px-6 py-4 bg-[#1e1630] border-b border-[#32254c]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <div className="w-8 h-8 rounded-lg bg-purple-950/10 border border-purple-500/30 flex items-center justify-center text-purple-300">
               <Shield className="w-4 h-4" />
             </div>
             <div>
@@ -126,7 +126,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
               sounds.playBack();
               onClose();
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#252c40] hover:bg-[#303a54] transition-colors cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg bg-[#281e40] hover:bg-[#303a54] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -136,7 +136,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
         <div className="px-6 py-3.5 bg-[#0e121d] border-b border-[#202738]">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
             <span>Browser Tab Preview</span>
-            <span className="text-cyan-400 font-mono">Chrome / Edge Preview</span>
+            <span className="text-purple-300 font-mono">Chrome / Edge Preview</span>
           </div>
 
           {/* Fake browser tab container */}
@@ -174,7 +174,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
                     onClick={() => handleSelectPreset(preset.id)}
                     className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-cyan-950/40 border-cyan-500 shadow-[0_0_12px_rgba(0,162,255,0.25)] ring-1 ring-cyan-500/50'
+                        ? 'bg-purple-950/40 border-purple-500 shadow-[0_0_12px_rgba(0,162,255,0.25)] ring-1 ring-purple-500/50'
                         : 'bg-[#181f30] hover:bg-[#202940] border-[#2b344a] text-slate-300 hover:text-white'
                     }`}
                   >
@@ -199,7 +199,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
                         <span className={isSelected ? 'text-white' : 'text-slate-200'}>
                           {preset.label}
                         </span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0 ml-1" />}
+                        {isSelected && <Check className="w-3.5 h-3.5 text-purple-300 shrink-0 ml-1" />}
                       </div>
                       <div className="text-[10px] text-slate-400 truncate">
                         {preset.title}
@@ -213,9 +213,9 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
 
           {/* Custom Cloak Form (if custom selected) */}
           {selectedPreset === 'custom' && (
-            <form onSubmit={handleSaveCustom} className="p-4 bg-[#1b2234] rounded-xl border border-cyan-500/40 space-y-3">
+            <form onSubmit={handleSaveCustom} className="p-4 bg-[#1e1632] rounded-xl border border-purple-500/40 space-y-3">
               <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                <Sparkles className="w-3.5 h-3.5 text-purple-300" />
                 <span>Custom Title & Icon Details</span>
               </div>
               <div>
@@ -227,7 +227,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder="e.g. Google Classroom or Math Homework"
-                  className="w-full bg-[#111622] text-white text-xs px-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-cyan-400"
+                  className="w-full bg-[#111622] text-white text-xs px-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-purple-500"
                 />
               </div>
               <div>
@@ -239,12 +239,12 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
                   value={customIcon}
                   onChange={(e) => setCustomIcon(e.target.value)}
                   placeholder="https://example.com/icon.png"
-                  className="w-full bg-[#111622] text-white text-xs px-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-cyan-400"
+                  className="w-full bg-[#111622] text-white text-xs px-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-purple-500"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-2 bg-[#00A2FF] hover:bg-blue-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                className="w-full py-2 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
               >
                 Apply Custom Disguise
               </button>
@@ -256,17 +256,17 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+                  <ExternalLink className="w-3.5 h-3.5 text-purple-300" />
                   <span>Launch in about:blank Tab</span>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Opens Atlas inside an <code>about:blank</code> tab with title &ldquo;New Tab&rdquo; and immediately closes this original tab.
+                  Opens Amethyst inside an <code>about:blank</code> tab with title &ldquo;New Tab&rdquo; and immediately closes this original tab.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleLaunchAboutBlank}
-                className="px-3 py-1.5 bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/50 text-cyan-300 text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0"
+                className="px-3 py-1.5 bg-purple-950/20 hover:bg-purple-950/30 border border-purple-500/50 text-purple-300 text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0"
               >
                 Launch &amp; Close This
               </button>
@@ -298,7 +298,7 @@ export const TabCloakModal: React.FC<TabCloakModalProps> = ({
                 onClick={handleQuickReset}
                 className="text-xs text-slate-400 hover:text-white underline underline-offset-4 cursor-pointer"
               >
-                Reset Tab to Default (Atlas Network)
+                Reset Tab to Default (Amethyst Network)
               </button>
             </div>
           )}

@@ -21,10 +21,39 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const hasRawHtml = Boolean(game.htmlContent && game.htmlContent.trim().length > 0);
-  const isLocal = hasRawHtml || game.url.startsWith('/') || game.url.startsWith('./');
+  const isLocalFile =
+    hasRawHtml ||
+    ((game.url.startsWith('/') || game.url.startsWith('./')) &&
+      !game.url.startsWith('/api/'));
+  const isCatalogProxyOnly = game.url.startsWith('/api/catalog/proxy/');
+  const resolvedProxyUrl = useMemo(() => {
+    if (game.proxyPath && game.proxyPath.startsWith('/api/')) {
+      return game.proxyPath;
+    }
+    if (isCatalogProxyOnly) {
+      return game.url;
+    }
+    if (game.truffledPath && game.truffledPath.startsWith('/')) {
+      return `/api/catalog/proxy/truffled${game.truffledPath}`;
+    }
+    try {
+      const parsed = new URL(game.url);
+      if (parsed.origin === 'https://truffled.lol') {
+        return `/api/catalog/proxy/truffled${parsed.pathname}${parsed.search}`;
+      }
+      if (parsed.origin === 'https://selenite-cc.github.io' && parsed.pathname.startsWith('/selenite-old/')) {
+        return `/api/catalog/proxy/selenite${parsed.pathname.slice('/selenite-old'.length)}${parsed.search}`;
+      }
+      if (parsed.origin === 'https://3kh0.github.io') {
+        return `/api/catalog/proxy/3kh0${parsed.pathname}${parsed.search}`;
+      }
+    } catch {}
+    return null;
+  }, [game.proxyPath, game.truffledPath, game.url, isCatalogProxyOnly]);
   
   const [useProxy, setUseProxy] = useState<boolean>(() => {
-    if (isLocal) return false;
+    if (isLocalFile) return false;
+    if (isCatalogProxyOnly) return true;
     return game.launchMode === 'proxy';
   });
   const [showTroubleshooter, setShowTroubleshooter] = useState(false);
@@ -92,10 +121,23 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
     }
   };
 
+  const buildProxiedUrl = () => {
+    if (resolvedProxyUrl) {
+      return resolvedProxyUrl;
+    }
+    return `/api/proxy?url=${encodeURIComponent(game.url)}`;
+  };
+
   // Cloaked Tab launcher (creates an about:blank stealth window with the game)
   const openCloakedWindow = () => {
     sounds.playLaunch();
-    const resolvedUrl = localBlobUrl || (isLocal ? (window.location.origin + game.url) : (useProxy ? `/api/proxy?url=${encodeURIComponent(game.url)}` : game.url));
+    const resolvedUrl =
+      localBlobUrl ||
+      (isLocalFile
+        ? window.location.origin + game.url
+        : useProxy || isCatalogProxyOnly
+          ? window.location.origin + buildProxiedUrl()
+          : game.url);
     try {
       const win = window.open('about:blank', '_blank');
       if (!win) {
@@ -127,21 +169,23 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
 
   const currentIframeSrc = localBlobUrl
     ? localBlobUrl
-    : (useProxy && !isLocal)
-      ? `/api/proxy?url=${encodeURIComponent(game.url)}`
-      : game.url;
+    : isCatalogProxyOnly
+      ? game.url
+      : useProxy && !isLocalFile
+        ? buildProxiedUrl()
+        : game.url;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#070a10] select-none">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#07050c] select-none">
       {/* Top Bar */}
-      <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 bg-[#121622] border-b border-[#242b3c] shadow-md z-20">
+      <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 bg-[#120d1d] border-b border-[#2c2142] shadow-md z-20">
         <div className="flex items-center gap-3">
           <button
             onClick={() => {
               sounds.playBack();
               onClose();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1e2538] hover:bg-[#28324a] text-slate-200 text-xs font-bold rounded-lg border border-[#2d3750] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#221938] hover:bg-[#28324a] text-slate-200 text-xs font-bold rounded-lg border border-[#2d3750] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Dashboard</span>
@@ -152,8 +196,8 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
           <h2 className="text-sm font-black text-white tracking-wide uppercase truncate max-w-[150px] sm:max-w-xs md:max-w-md">
             {game.title}
           </h2>
-          <span className="text-[11px] font-semibold text-cyan-400 bg-cyan-950/60 border border-cyan-800/40 px-2 py-0.5 rounded uppercase hidden md:inline">
-            {game.genre}
+          <span className="text-[11px] font-semibold text-purple-300 bg-purple-950/60 border border-purple-800/40 px-2 py-0.5 rounded uppercase hidden md:inline">
+            {game.sourceName || game.genre}
           </span>
         </div>
 
@@ -161,15 +205,20 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
         {hasRawHtml ? (
           <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-950/70 rounded-xl border border-emerald-500/50 text-emerald-300 text-xs font-bold shadow-sm">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>⚡ Instant OG HTML (0ms Latency)</span>
+            <span>Local HTML Game</span>
           </div>
-        ) : isLocal ? (
+        ) : isLocalFile ? (
           <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-950/60 rounded-xl border border-emerald-600/50 text-emerald-300 text-xs font-bold shadow-sm">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Local Arcade Game</span>
+            <span>Local Amethyst Game</span>
+          </div>
+        ) : isCatalogProxyOnly ? (
+          <div className="flex items-center gap-1.5 px-3 py-1 bg-purple-950/70 rounded-xl border border-purple-500/40 text-purple-200 text-xs font-bold shadow-sm">
+            <ShieldCheck className="w-3.5 h-3.5 text-purple-300" />
+            <span>Amethyst Proxy Tunnel</span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 bg-[#171d2b] p-1 rounded-xl border border-slate-700/80">
+          <div className="flex items-center gap-1.5 bg-[#1b1429] p-1 rounded-xl border border-[#34274f]">
             <button
               onClick={() => {
                 sounds.playSelect();
@@ -178,10 +227,10 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
               }}
               className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
                 useProxy
-                  ? 'bg-[#00A2FF] text-white shadow-sm'
+                  ? 'bg-[#8b5cf6] text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
-              title="Atlas Reverse Proxy strips X-Frame-Options to bypass connection refusal"
+              title="Amethyst Proxy tunnels games when direct loading is blocked"
             >
               <Zap className="w-3 h-3 text-amber-300" />
               <span className="hidden sm:inline">Unblocker</span> Proxy
@@ -195,7 +244,7 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
               }}
               className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 !useProxy
-                  ? 'bg-slate-700 text-white shadow-sm'
+                  ? 'bg-[#31254a] text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
               title="Direct site iframe embed"
@@ -214,7 +263,7 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
               sounds.playMove();
               setKey((k) => k + 1);
             }}
-            className="p-1.5 bg-[#1e2538] hover:bg-[#28324a] text-slate-300 rounded-lg border border-[#2d3750] transition-colors cursor-pointer"
+            className="p-1.5 bg-[#221938] hover:bg-[#28324a] text-slate-300 rounded-lg border border-[#2d3750] transition-colors cursor-pointer"
             title="Reload Game"
           >
             <RefreshCw className="w-4 h-4" />
@@ -238,7 +287,7 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
           {/* Cloaked Tab (about:blank) */}
           <button
             onClick={openCloakedWindow}
-            className="px-2.5 py-1.5 bg-[#1e2538] hover:bg-emerald-950 hover:text-emerald-400 text-slate-300 text-xs font-bold rounded-lg border border-[#2d3750] transition-colors cursor-pointer hidden sm:flex items-center gap-1.5"
+            className="px-2.5 py-1.5 bg-[#221938] hover:bg-emerald-950 hover:text-emerald-400 text-slate-300 text-xs font-bold rounded-lg border border-[#2d3750] transition-colors cursor-pointer hidden sm:flex items-center gap-1.5"
             title="Launch in stealth about:blank window"
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -258,7 +307,7 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
           {/* Fullscreen */}
           <button
             onClick={toggleFullscreen}
-            className="p-1.5 bg-[#1e2538] hover:bg-[#28324a] text-slate-300 rounded-lg border border-[#2d3750] transition-colors cursor-pointer"
+            className="p-1.5 bg-[#221938] hover:bg-[#28324a] text-slate-300 rounded-lg border border-[#2d3750] transition-colors cursor-pointer"
             title="Fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -302,8 +351,8 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
         {isLoading && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#090d16] text-white p-6 select-none transition-opacity duration-300">
             <div className="relative mb-4">
-              <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center animate-pulse">
-                <Loader2 className="w-7 h-7 text-cyan-400 animate-spin" />
+              <div className="w-14 h-14 rounded-2xl bg-purple-950/10 border border-purple-500/30 flex items-center justify-center animate-pulse">
+                <Loader2 className="w-7 h-7 text-purple-300 animate-spin" />
               </div>
             </div>
             <h3 className="text-base font-black uppercase tracking-wider text-white mb-1">
@@ -317,14 +366,14 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
                   : 'Establishing direct embed connection.'}
             </p>
 
-            {useProxy && !isLocal && (
+            {useProxy && !isLocalFile && !isCatalogProxyOnly && (
               <button
                 onClick={() => {
                   sounds.playSelect();
                   setUseProxy(false);
                   setKey((k) => k + 1);
                 }}
-                className="text-xs px-3 py-1.5 bg-[#172033] hover:bg-[#202d48] border border-cyan-800 text-cyan-300 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="text-xs px-3 py-1.5 bg-[#1f1630] hover:bg-[#2b1f42] border border-purple-700/60 text-purple-200 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
                 <span>Switch to Direct Mode</span>
@@ -341,7 +390,7 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
           // @ts-ignore: loading attribute on iframe is supported in modern browsers
           loading="eager"
           onLoad={() => setIsLoading(false)}
-          sandbox={isLocal ? undefined : "allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock"}
+          sandbox={isLocalFile ? undefined : "allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals"}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; gamepad; focus-without-user-activation; cross-origin-isolated"
           allowFullScreen
         />
@@ -350,16 +399,16 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
         <div className="absolute bottom-2 right-3 flex items-center gap-2 z-10">
           <button
             onClick={() => setShowTroubleshooter(!showTroubleshooter)}
-            className="flex items-center gap-1.5 bg-black/85 hover:bg-slate-900 px-2.5 py-1 rounded text-[11px] text-slate-300 border border-slate-700 shadow-md cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 bg-black/85 hover:bg-[#191226] px-2.5 py-1 rounded text-[11px] text-slate-300 border border-[#34274f] shadow-md cursor-pointer transition-colors"
           >
-            <AlertCircle className="w-3 h-3 text-cyan-400" />
+            <AlertCircle className="w-3 h-3 text-purple-300" />
             <span>Refused to connect?</span>
           </button>
 
-          <div className="flex items-center gap-1.5 bg-black/80 px-2.5 py-1 rounded text-[11px] text-slate-400 border border-slate-800 pointer-events-none">
+          <div className="flex items-center gap-1.5 bg-black/80 px-2.5 py-1 rounded text-[11px] text-slate-400 border border-[#2c2142] pointer-events-none">
             <ShieldCheck className="w-3 h-3 text-emerald-400" />
             <span>
-              {hasRawHtml ? '⚡ Local OG HTML' : useProxy ? 'Atlas Proxy Active' : 'Direct Embed'}
+              {hasRawHtml ? 'Local HTML' : useProxy || isCatalogProxyOnly ? 'Amethyst Proxy' : 'Direct Embed'}
             </span>
           </div>
         </div>

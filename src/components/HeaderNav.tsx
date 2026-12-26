@@ -77,6 +77,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   const tabs: { key: NavTab; label: string; badge?: number }[] = [
     { key: 'HOME', label: 'HOME' },
     { key: 'GAMES', label: 'GAMES' },
+    { key: 'EMULATORS', label: 'EMULATORS' },
     { key: 'MUSIC', label: 'MUSIC' },
     { key: 'STREAMS', label: 'STREAMS', badge: activeStreamsCount },
     { key: 'FRIENDS', label: 'FRIENDS' },
@@ -135,7 +136,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               sounds.playSelect();
               onOpenAddGame();
             }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#00A2FF]/20 hover:bg-[#00A2FF]/30 border border-[#00A2FF]/60 text-[#00A2FF] text-xs font-bold rounded-lg transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#8b5cf6]/20 hover:bg-[#8b5cf6]/35 border border-[#8b5cf6]/60 text-purple-200 text-xs font-bold rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Game</span>
@@ -145,7 +146,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           {userProfile.isGuest ? (
             <button
               onClick={handleAddFriendClick}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#182030] hover:bg-[#202b40] border border-amber-500/30 text-amber-300 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1b1429] hover:bg-[#251c38] border border-amber-500/30 text-amber-300 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="Guests cannot add friends. Click to sign in."
             >
               <Lock className="w-3.5 h-3.5 text-amber-400" />
@@ -154,9 +155,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           ) : (
             <button
               onClick={handleAddFriendClick}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#182030] hover:bg-[#202b40] border border-slate-700 text-slate-200 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1b1429] hover:bg-[#251c38] border border-[#34274f] text-slate-200 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <UserPlus className="w-3.5 h-3.5 text-cyan-400" />
+              <UserPlus className="w-3.5 h-3.5 text-purple-300" />
               <span>Add Friend</span>
             </button>
           )}
@@ -170,11 +171,11 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
               isCloaked
                 ? 'bg-emerald-950/40 hover:bg-emerald-900/60 border-emerald-500/50 text-emerald-300 ring-1 ring-emerald-500/30'
-                : 'bg-[#182030] hover:bg-[#202b40] border-slate-700 text-slate-300'
+                : 'bg-[#1c152e] hover:bg-[#202b40] border-slate-700 text-slate-300'
             }`}
             title="Tab Cloaker: Disguise tab as Google Classroom, Drive, Docs, etc."
           >
-            <Shield className={`w-3.5 h-3.5 ${isCloaked ? 'text-emerald-400' : 'text-cyan-400'}`} />
+            <Shield className={`w-3.5 h-3.5 ${isCloaked ? 'text-emerald-400' : 'text-purple-300'}`} />
             <span className="hidden sm:inline">
               {isCloaked ? (activePreset?.badge || 'Cloaked') : 'Cloak Tab'}
             </span>
@@ -199,22 +200,22 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               sounds.playSelect();
               onOpenSettings();
             }}
-            className="p-1.5 bg-[#161c28] hover:bg-[#20283a] text-slate-300 border border-slate-700/60 rounded-lg transition-colors cursor-pointer"
-            title="Atlas Settings"
+            className="p-1.5 bg-[#191226] hover:bg-[#251b38] text-slate-300 border border-[#32254a] rounded-lg transition-colors cursor-pointer"
+            title="Amethyst Settings"
           >
-            <Settings className="w-4 h-4 text-cyan-400" />
+            <Settings className="w-4 h-4 text-purple-300" />
           </button>
 
           {/* Sound Toggle */}
           <button
             onClick={onToggleMute}
-            className="p-1.5 bg-[#161c28] hover:bg-[#20283a] text-slate-300 border border-slate-700/60 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 bg-[#191226] hover:bg-[#251b38] text-slate-300 border border-[#32254a] rounded-lg transition-colors cursor-pointer"
             title={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted ? (
               <VolumeX className="w-4 h-4 text-red-400" />
             ) : (
-              <Volume2 className="w-4 h-4 text-cyan-400" />
+              <Volume2 className="w-4 h-4 text-purple-300" />
             )}
           </button>
 
@@ -226,10 +227,10 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 sounds.playSelect();
                 setAccountMenuOpen((prev) => !prev);
               }}
-              className="flex items-center gap-2 pl-2 pr-2.5 py-1 bg-[#141a24] hover:bg-[#1a2232] rounded-lg border border-slate-800 hover:border-slate-700 text-xs font-bold text-slate-200 transition-colors cursor-pointer group shadow-sm"
+              className="flex items-center gap-2 pl-2 pr-2.5 py-1 bg-[#171126] hover:bg-[#1a2232] rounded-lg border border-slate-800 hover:border-slate-700 text-xs font-bold text-slate-200 transition-colors cursor-pointer group shadow-sm"
               title="Account Menu (Log Out, Delete Account, Profile)"
             >
-              <div className="w-5 h-5 rounded-full overflow-hidden bg-black border border-cyan-400/50 flex items-center justify-center shrink-0">
+              <div className="w-5 h-5 rounded-full overflow-hidden bg-black border border-purple-500/50 flex items-center justify-center shrink-0">
                 <img
                   src={userProfile.gamerpic || MISSING_TEXTURE_DATA_URL}
                   alt={userProfile.gamertag}
@@ -254,7 +255,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               <div className="absolute right-0 top-full mt-2 w-64 bg-[#141724] border border-[#2b3145] rounded-xl shadow-[0_15px_30px_rgba(0,0,0,0.8)] z-50 p-3 space-y-3 animate-in fade-in zoom-in-95 duration-100">
                 {/* Profile Snapshot */}
                 <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-800">
-                  <div className="w-9 h-9 rounded-full overflow-hidden bg-black border border-cyan-400/60 shrink-0">
+                  <div className="w-9 h-9 rounded-full overflow-hidden bg-black border border-purple-500/60 shrink-0">
                     <img
                       src={userProfile.gamerpic || MISSING_TEXTURE_DATA_URL}
                       alt={userProfile.gamertag}
@@ -272,13 +273,13 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                           Guest
                         </span>
                       ) : (
-                        <span className="text-[8px] bg-cyan-950 text-cyan-300 border border-cyan-700/60 px-1 rounded uppercase font-bold">
+                        <span className="text-[8px] bg-purple-600 text-purple-300 border border-purple-500/60 px-1 rounded uppercase font-bold">
                           Online
                         </span>
                       )}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      {userProfile.isGuest ? 'Local guest session' : 'Atlas Cloud Network Account'}
+                      {userProfile.isGuest ? 'Local guest session' : 'Amethyst Cloud Network Account'}
                     </div>
                   </div>
                 </div>
@@ -295,7 +296,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                     }}
                     className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-200 hover:text-white bg-[#1a1f2e] hover:bg-[#232b40] rounded-lg transition-colors cursor-pointer text-left"
                   >
-                    <LogOut className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <LogOut className="w-4 h-4 text-purple-300 shrink-0" />
                     <span>Log Out / Switch Account</span>
                   </button>
 
@@ -326,12 +327,12 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                         setAccountMenuOpen(false);
                         onPromptSignIn();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-cyan-300 hover:text-white bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-800/40 rounded-lg transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-purple-300 hover:text-white bg-purple-950/40 hover:bg-purple-950/60 border border-purple-500/40 rounded-lg transition-colors cursor-pointer text-left"
                     >
-                      <User className="w-4 h-4 text-cyan-400 shrink-0" />
+                      <User className="w-4 h-4 text-purple-300 shrink-0" />
                       <div>
                         <div>Sign Up or Log In</div>
-                        <div className="text-[9px] text-cyan-400/80 font-normal">Unlock friends & saved data</div>
+                        <div className="text-[9px] text-purple-300/80 font-normal">Unlock friends & saved data</div>
                       </div>
                     </button>
                   )}
@@ -361,7 +362,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 onDeleteAccount();
               }}
               className="p-1.5 bg-red-950/30 hover:bg-red-900/50 text-red-400 hover:text-red-200 border border-red-800/40 rounded-lg transition-colors cursor-pointer"
-              title={`Permanently delete @${userProfile.gamertag} from the Atlas network`}
+              title={`Permanently delete @${userProfile.gamertag} from the Amethyst network`}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -369,8 +370,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
         </div>
       </div>
 
-      {/* Navigation Tabs (HOME, GAMES, FRIENDS) */}
-      <nav className="flex items-center gap-8 text-xl font-bold tracking-wider">
+      {/* Navigation Tabs */}
+      <nav className="flex items-center gap-8 text-lg font-bold tracking-wider overflow-x-auto no-scrollbar">
         {tabs.map((tab) => {
           const isActive = currentTab === tab.key;
           return (
@@ -380,10 +381,10 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 sounds.playBumper();
                 onTabChange(tab.key);
               }}
-              className={`relative py-1 transition-colors uppercase cursor-pointer flex items-center gap-2 ${
+              className={`relative py-1 transition-colors uppercase cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 isActive
-                  ? 'text-white border-b-[3px] border-[#00A2FF]'
-                  : 'text-[#1e88e5]/80 hover:text-white'
+                  ? 'text-white border-b-[3px] border-[#a855f7]'
+                  : 'text-purple-300/65 hover:text-white'
               }`}
             >
               <span>{tab.label}</span>

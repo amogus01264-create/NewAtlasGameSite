@@ -1,3 +1,5 @@
+export type CatalogSourceId = 'truffled' | 'gnmath' | 'selenite' | '3kh0';
+
 export interface CustomGame {
   id: string;
   title: string;
@@ -12,6 +14,62 @@ export interface CustomGame {
   launchMode?: 'auto' | 'proxy' | 'direct' | 'popout';
   isPreset?: boolean;
   htmlContent?: string;
+  source?: 'custom' | 'preset' | CatalogSourceId;
+  sourceName?: string;
+  truffledPath?: string;
+  proxyPath?: string;
+  isWebport?: boolean;
+  frameType?: 'iframe' | 'unity' | 'proxy';
+  popular?: boolean;
+  displayKey?: string;
+  originalTitle?: string;
+  fallbackThumbnail?: string;
+}
+
+export interface CatalogSourceSummary {
+  id: CatalogSourceId;
+  label: string;
+  count: number;
+  ok: boolean;
+}
+
+export interface UnifiedCatalogItem {
+  id: string;
+  name: string;
+  url: string;
+  proxyPath?: string;
+  thumbnail: string;
+  thumbnailProxyUrl: string;
+  frameType: 'iframe' | 'unity' | 'proxy';
+  source: CatalogSourceId;
+  sourceName: string;
+  category: string;
+  tags: string[];
+  altNames: string[];
+  genre: string;
+  isExternal: boolean;
+  isWebport: boolean;
+  jspi: boolean;
+  popular: boolean;
+  launchMode: 'direct' | 'proxy';
+}
+
+export interface TruffledCatalogItem {
+  id: string;
+  name: string;
+  url: string;
+  truffledPath?: string;
+  thumbnail: string;
+  thumbnailProxyUrl: string;
+  frameType: 'iframe' | 'unity' | 'proxy';
+  category: string;
+  tags: string[];
+  altNames: string[];
+  genre: string;
+  isExternal: boolean;
+  isWebport: boolean;
+  jspi: boolean;
+  popular: boolean;
 }
 
 export interface Friend {
@@ -44,7 +102,7 @@ export interface NetworkUser {
   isRegisteredUser?: boolean;
 }
 
-export type NavTab = 'HOME' | 'GAMES' | 'MUSIC' | 'STREAMS' | 'FRIENDS' | 'SETTINGS';
+export type NavTab = 'HOME' | 'GAMES' | 'EMULATORS' | 'MUSIC' | 'STREAMS' | 'FRIENDS' | 'SETTINGS';
 
 export type MusicSource =
   | 'ytmusic'

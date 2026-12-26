@@ -5,6 +5,7 @@ import { Upload, ChevronDown, AlertCircle, CheckCircle2, User, KeyRound, Sparkle
 import { sounds } from '../services/soundEffects';
 import { MISSING_TEXTURE_DATA_URL } from '../utils/assets';
 import { compressImageToDataUrl } from '../utils/imageCompressor';
+import amethystCrystalBg from '../assets/images/amethyst_crystal_bg_1798177361270.jpg';
 import {
   getRegisteredAccounts,
   registerAccountAsync,
@@ -44,26 +45,6 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
   useEffect(() => {
     setSavedAccounts(getRegisteredAccounts());
   }, []);
-
-  // Background game collage thumbnails (matches screenshot grid background)
-  const bgThumbnails = [
-    'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1579373903781-fd5c0c30c4cd?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1534423861386-85a16f5d13fd?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1563089145-599997674d42?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1551103782-8ab07afd45c1?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1560253023-3ec5d502959f?w=500&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1612287232230-05e83ec8b9ff?w=500&auto=format&fit=crop&q=80',
-  ];
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -269,7 +250,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
   const handleQuickGuest = () => {
     const randomNum = Math.floor(1000 + Math.random() * 9000);
     const guestProfile: UserProfile = {
-      gamertag: `AtlasGuest_${randomNum}`,
+      gamertag: `AmethystGuest_${randomNum}`,
       gamerpic: customImage || MISSING_TEXTURE_DATA_URL,
       isGuest: true,
       rememberMe: false,
@@ -286,27 +267,16 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
   const years = Array.from({ length: 45 }, (_, i) => String(2024 - i));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 select-none overflow-y-auto bg-black font-sans">
-      {/* Background Tiled Grid of Game Images */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-40">
-        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3 transform -rotate-6 scale-110 -translate-y-12">
-          {Array.from({ length: 48 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-800/80 shadow-2xl"
-            >
-              <img
-                src={bgThumbnails[i % bgThumbnails.length]}
-                alt=""
-                className="w-full h-full object-cover filter brightness-75"
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Dark Vignette Overlay */}
-      <div className="absolute inset-0 bg-radial from-black/60 via-black/85 to-black pointer-events-none" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 select-none overflow-y-auto bg-[#0b0912] font-sans">
+      {/* Amethyst Crystal Backdrop */}
+      <img
+        src={amethystCrystalBg}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-right-bottom opacity-60 pointer-events-none"
+      />
+      {/* Dark Amethyst Vignette */}
+      <div className="absolute inset-0 bg-gradient-to-tr from-[#090611]/90 via-[#0e0a1a]/65 to-[#1b1033]/50 pointer-events-none" />
 
       {/* Top Right "Log In" / "Sign Up" Mode Switcher */}
       <div className="absolute top-5 right-6 z-20">
@@ -316,7 +286,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
             setIsLoginMode(!isLoginMode);
             setErrorMessage(null);
           }}
-          className="px-6 py-2 bg-white hover:bg-slate-100 text-black text-sm font-bold rounded-lg shadow-xl transition-all active:scale-95 cursor-pointer"
+          className="px-6 py-2 bg-[#8b5cf6] hover:bg-[#9d71ff] text-white text-sm font-bold rounded-lg shadow-xl transition-all active:scale-95 cursor-pointer"
         >
           {isLoginMode ? 'Sign Up' : 'Log In'}
         </button>
@@ -325,14 +295,14 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
       {/* Central Signup / Login Card */}
       <div className="relative z-10 w-full max-w-[430px] my-auto flex flex-col items-center">
         {/* Wordmark Logo */}
-        <div className="mb-4">
+        <div className="mb-5">
           <AtlasLogo size="xl" />
         </div>
 
         {/* The Card */}
-        <div className="w-full bg-[#232527]/95 backdrop-blur-md rounded-xl p-6 sm:p-7 border border-[#393b3d]/60 shadow-[0_20px_50px_rgba(0,0,0,0.9)] text-white">
-          <h2 className="text-center font-black tracking-wider text-sm sm:text-base uppercase text-white mb-4">
-            {isLoginMode ? 'LOG IN TO ATLAS' : 'SIGN UP AND START HAVING FUN!'}
+        <div className="w-full bg-[#151021]/92 backdrop-blur-md rounded-2xl p-6 sm:p-7 border border-[#352654] shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-white">
+          <h2 className="text-center font-bold tracking-wide text-sm sm:text-base text-white mb-4">
+            {isLoginMode ? 'Log in to Amethyst' : 'Create your Amethyst account'}
           </h2>
 
           {/* Success Message */}
@@ -427,7 +397,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                 </button>
               </div>
               <p className="text-[11px] text-red-300/90 leading-tight">
-                This will permanently delete "@{accountToDelete.username}" from the Atlas cloud network, unfriend all connections, and erase saved login data.
+                This will permanently delete "@{accountToDelete.username}" from the Amethyst cloud network, unfriend all connections, and erase saved login data.
               </p>
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
@@ -468,7 +438,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                 </button>
               </div>
               <p className="text-[11px] text-red-300/90 leading-tight">
-                Are you sure you want to delete all test accounts created for the friend system? This wipes all test accounts and friend records on the Atlas network.
+                Are you sure you want to delete all test accounts created for the friend system? This wipes all test accounts and friend records on the Amethyst network.
               </p>
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
@@ -508,7 +478,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                     <select
                       value={month}
                       onChange={(e) => setMonth(e.target.value)}
-                      className="w-full bg-[#111215] text-xs font-medium text-slate-200 py-2.5 px-2.5 rounded-lg border border-[#3b3d42] appearance-none focus:outline-none focus:border-[#00A2FF]"
+                      className="w-full bg-[#111215] text-xs font-medium text-slate-200 py-2.5 px-2.5 rounded-lg border border-[#3b3d42] appearance-none focus:outline-none focus:border-[#8b5cf6]"
                     >
                       <option disabled value="Month">Month</option>
                       {months.map((m) => (
@@ -523,7 +493,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                     <select
                       value={day}
                       onChange={(e) => setDay(e.target.value)}
-                      className="w-full bg-[#111215] text-xs font-medium text-slate-200 py-2.5 px-2.5 rounded-lg border border-[#3b3d42] appearance-none focus:outline-none focus:border-[#00A2FF]"
+                      className="w-full bg-[#111215] text-xs font-medium text-slate-200 py-2.5 px-2.5 rounded-lg border border-[#3b3d42] appearance-none focus:outline-none focus:border-[#8b5cf6]"
                     >
                       <option disabled value="Day">Day</option>
                       {days.map((d) => (
@@ -538,7 +508,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                     <select
                       value={year}
                       onChange={(e) => setYear(e.target.value)}
-                      className="w-full bg-[#111215] text-xs font-medium text-slate-200 py-2.5 px-2.5 rounded-lg border border-[#3b3d42] appearance-none focus:outline-none focus:border-[#00A2FF]"
+                      className="w-full bg-[#111215] text-xs font-medium text-slate-200 py-2.5 px-2.5 rounded-lg border border-[#3b3d42] appearance-none focus:outline-none focus:border-[#8b5cf6]"
                     >
                       <option disabled value="Year">Year</option>
                       {years.map((y) => (
@@ -570,8 +540,8 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                   setErrorMessage(null);
                   setSuccessNotice(null);
                 }}
-                placeholder={isLoginMode ? "Enter your username" : "Unique Atlas gamertag"}
-                className="w-full bg-[#111215] text-white text-xs py-2.5 px-3.5 rounded-lg border border-[#3b3d42] placeholder-[#666a73] focus:outline-none focus:border-[#00A2FF]"
+                placeholder={isLoginMode ? "Enter your username" : "Unique Amethyst gamertag"}
+                className="w-full bg-[#111215] text-white text-xs py-2.5 px-3.5 rounded-lg border border-[#3b3d42] placeholder-[#666a73] focus:outline-none focus:border-[#8b5cf6]"
               />
             </div>
 
@@ -595,7 +565,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                   setSuccessNotice(null);
                 }}
                 placeholder="At least 4 characters"
-                className="w-full bg-[#111215] text-white text-xs py-2.5 px-3.5 rounded-lg border border-[#3b3d42] placeholder-[#666a73] focus:outline-none focus:border-[#00A2FF]"
+                className="w-full bg-[#111215] text-white text-xs py-2.5 px-3.5 rounded-lg border border-[#3b3d42] placeholder-[#666a73] focus:outline-none focus:border-[#8b5cf6]"
               />
             </div>
 
@@ -637,9 +607,9 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                       className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 bg-[#242b38] hover:bg-[#30394a] disabled:opacity-60 text-slate-200 text-xs font-semibold rounded-md border border-slate-600 transition-colors cursor-pointer"
                     >
                       {isUploadingImage ? (
-                        <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 text-purple-300 animate-spin" />
                       ) : (
-                        <Upload className="w-3.5 h-3.5 text-cyan-400" />
+                        <Upload className="w-3.5 h-3.5 text-purple-300" />
                       )}
                       <span>
                         {isUploadingImage
@@ -675,7 +645,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                     }}
                     className={`py-2 flex items-center justify-center rounded-lg border transition-all cursor-pointer ${
                       gender === 'female'
-                        ? 'bg-[#2b303d] border-[#00A2FF] text-white shadow-inner'
+                        ? 'bg-[#2b303d] border-[#8b5cf6] text-white shadow-inner'
                         : 'bg-[#111215] border-[#3b3d42] text-slate-400 hover:text-white'
                     }`}
                   >
@@ -690,7 +660,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                     }}
                     className={`py-2 flex items-center justify-center rounded-lg border transition-all cursor-pointer ${
                       gender === 'male'
-                        ? 'bg-[#2b303d] border-[#00A2FF] text-white shadow-inner'
+                        ? 'bg-[#2b303d] border-[#8b5cf6] text-white shadow-inner'
                         : 'bg-[#111215] border-[#3b3d42] text-slate-400 hover:text-white'
                     }`}
                   >
@@ -707,7 +677,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
                 id="rememberAccount"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded bg-[#111215] border-[#3b3d42] text-[#00A2FF] focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className="w-4 h-4 rounded bg-[#111215] border-[#3b3d42] text-[#8b5cf6] focus:ring-0 focus:ring-offset-0 cursor-pointer"
               />
               <label htmlFor="rememberAccount" className="text-xs text-slate-300 cursor-pointer">
                 Save my account (stay signed in)
@@ -717,9 +687,9 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
             {/* Terms and Privacy Text */}
             <p className="text-[10px] text-[#9b9fa8] leading-tight pt-1">
               By clicking {isLoginMode ? 'Log In' : 'Sign Up'}, you are agreeing to the{' '}
-              <span className="text-[#00A2FF] hover:underline cursor-pointer">Terms of Use</span>{' '}
+              <span className="text-[#8b5cf6] hover:underline cursor-pointer">Terms of Use</span>{' '}
               including the arbitration clause and you are acknowledging the{' '}
-              <span className="text-[#00A2FF] hover:underline cursor-pointer">Privacy Policy</span>
+              <span className="text-[#8b5cf6] hover:underline cursor-pointer">Privacy Policy</span>
             </p>
 
             {/* Big White Submit Button */}
@@ -748,12 +718,12 @@ export const SignInModal: React.FC<SignInModalProps> = ({ onSignIn }) => {
               }}
               className="hover:text-white transition-colors cursor-pointer"
             >
-              {isLoginMode ? 'New to Atlas? Sign Up' : 'Already have an account? Log In'}
+              {isLoginMode ? 'New to Amethyst? Sign Up' : 'Already have an account? Log In'}
             </button>
 
             <button
               onClick={handleQuickGuest}
-              className="text-cyan-400 hover:text-cyan-300 font-semibold transition-colors cursor-pointer"
+              className="text-purple-300 hover:text-purple-300 font-semibold transition-colors cursor-pointer"
             >
               Instant Guest Play ›
             </button>
