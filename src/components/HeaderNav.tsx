@@ -16,6 +16,8 @@ import {
   ChevronDown,
   User,
   AlertTriangle,
+  Link2,
+  Check,
 } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { CLOAK_PRESETS } from '../services/tabCloak';
@@ -59,7 +61,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   onPromptSignIn,
 }) => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [dataLinkState, setDataLinkState] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
   const menuRef = useRef<HTMLDivElement>(null);
+  const dataLinkTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -74,6 +78,85 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [accountMenuOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (dataLinkTimerRef.current !== null) {
+        window.clearTimeout(dataLinkTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyDataLink = async () => {
+    if (dataLinkState === 'copying') return;
+    setDataLinkState('copying');
+    if (dataLinkTimerRef.current !== null) {
+      window.clearTimeout(dataLinkTimerRef.current);
+    }
+
+    try {
+      const response = await fetch(window.location.href, { credentials: 'same-origin' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const rawHtml = await response.text();
+      const safeOrigin = window.location.origin
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const baseTag = `<base href="${safeOrigin}/">`;
+      const htmlWithBase = /<head[^>]*>/i.test(rawHtml)
+        ? rawHtml.replace(/<head[^>]*>/i, (match) => `${match}${baseTag}`)
+        : `<head>${baseTag}</head>${rawHtml}`;
+
+      // Safely encode UTF-8 HTML string into Base64 using TextEncoder + btoa()
+      const bytes = new TextEncoder().encode(htmlWithBase);
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      const dataUrl = `data:text/html;base64,${btoa(binary)}`;
+
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(dataUrl);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+      if (!copied) {
+        const textarea = document.createElement('textarea');
+        textarea.value = dataUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+
+      if (!copied) {
+        throw new Error('Clipboard write blocked');
+      }
+
+      sounds.playSelect();
+      setDataLinkState('copied');
+      dataLinkTimerRef.current = window.setTimeout(() => {
+        setDataLinkState('idle');
+      }, 3000);
+    } catch {
+      sounds.playBack();
+      setDataLinkState('error');
+      dataLinkTimerRef.current = window.setTimeout(() => {
+        setDataLinkState('idle');
+      }, 3000);
+    }
+  };
   const tabs: { key: NavTab; label: string; badge?: number }[] = [
     { key: 'HOME', label: 'HOME' },
     { key: 'GAMES', label: 'GAMES' },
@@ -168,7 +251,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               sounds.playSelect();
               onOpenTabCloak();
             }}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               isCloaked
                 ? 'bg-emerald-950/40 hover:bg-emerald-900/60 border-emerald-500/50 text-emerald-300 ring-1 ring-emerald-500/30'
                 : 'bg-[#1c152e] hover:bg-[#202b40] border-slate-700 text-slate-300'
@@ -182,6 +265,36 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             {isCloaked && (
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             )}
+          </button>
+
+          {/* Copy data: Link Button */}
+          <button
+            type="button"
+            onClick={handleCopyDataLink}
+            disabled={dataLinkState === 'copying'}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              dataLinkState === 'copied'
+                ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-300'
+                : dataLinkState === 'error'
+                  ? 'bg-red-950/50 border-red-700/60 text-red-300'
+                  : 'bg-[#1c152e] hover:bg-[#281e40] border-[#34274f] text-purple-200'
+            }`}
+            title="Copy this page as a self-contained Base64 data: URL"
+          >
+            {dataLinkState === 'copied' ? (
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+            )}
+            <span className="hidden sm:inline">
+              {dataLinkState === 'copied'
+                ? 'Copied! Paste in a new tab'
+                : dataLinkState === 'copying'
+                  ? 'Copying...'
+                  : dataLinkState === 'error'
+                    ? 'Copy failed'
+                    : 'Copy data: Link'}
+            </span>
           </button>
 
           {/* Panic / Stealth Button */}
