@@ -1,11 +1,12 @@
 // Interactive Sound Effects synthesized via browser Web Audio API
+import { safeLocalStorage } from './storageService';
 
 class SoundService {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
 
   constructor() {
-    const saved = localStorage.getItem('blox_sound_muted');
+    const saved = safeLocalStorage.getItem('blox_sound_muted');
     if (saved !== null) {
       this.muted = saved === 'true';
     }
@@ -29,7 +30,7 @@ class SoundService {
 
   public setMuted(muted: boolean) {
     this.muted = muted;
-    localStorage.setItem('blox_sound_muted', muted ? 'true' : 'false');
+    safeLocalStorage.setItem('blox_sound_muted', muted ? 'true' : 'false');
   }
 
   public toggleMute(): boolean {

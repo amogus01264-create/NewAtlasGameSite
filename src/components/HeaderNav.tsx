@@ -100,7 +100,10 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
         throw new Error(`HTTP ${response.status}`);
       }
       const rawHtml = await response.text();
-      const safeOrigin = window.location.origin
+      const baseOrigin = window.location.hostname.endsWith('run.app')
+        ? 'https://atlas-gaming-site.onrender.com'
+        : window.location.origin;
+      const safeOrigin = baseOrigin
         .replace(/&/g, '&amp;')
         .replace(/"/g, '&quot;')
         .replace(/</g, '&lt;')

@@ -19,7 +19,16 @@ const memoryCache = new Map<string, string>();
  * Initializes and retrieves the IndexedDB instance
  */
 function getIDB(): Promise<IDBDatabase | null> {
-  if (typeof window === 'undefined' || !window.indexedDB) {
+  if (typeof window === 'undefined') {
+    return Promise.resolve(null);
+  }
+  let idb: IDBFactory | undefined;
+  try {
+    idb = window.indexedDB;
+  } catch {
+    return Promise.resolve(null);
+  }
+  if (!idb) {
     return Promise.resolve(null);
   }
 
@@ -165,60 +174,79 @@ export const atlasStorage = {
 };
 
 /**
- * Quota-Safe LocalStorage wrapper that catches and mitigates QuotaExceededError
+ * Null-origin-safe & Quota-Safe Storage helpers.
+ * Inside a data: URL (origin === "null"), even reading window.localStorage or
+ * window.sessionStorage throws a SecurityError, so every access is wrapped in try...catch.
  */
+const memoryLocalFallback = new Map<string, string>();
+const memorySessionFallback = new Map<string, string>();
+
+function getLocalStorageSafe(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function getSessionStorageSafe(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export const safeLocalStorage = {
   getItem(key: string): string | null {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
-      return null;
-    }
     try {
-      return window.localStorage.getItem(key);
+      const store = getLocalStorageSafe();
+      if (!store) return memoryLocalFallback.get(key) ?? null;
+      return store.getItem(key);
     } catch {
-      return null;
+      return memoryLocalFallback.get(key) ?? null;
     }
   },
 
   setItem(key: string, value: string): boolean {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
-      return false;
-    }
-
+    memoryLocalFallback.set(key, value);
     try {
-      window.localStorage.setItem(key, value);
+      const store = getLocalStorageSafe();
+      if (!store) return false;
+      store.setItem(key, value);
       return true;
     } catch (e: any) {
-      console.warn('LocalStorage quota warning, performing auto-prune:', e);
-      // Auto-prune oversized keys to recover space
+      console.warn('LocalStorage write warning, attempting auto-prune:', e);
       this.autoPruneStorage();
-
       try {
-        window.localStorage.setItem(key, value);
+        const store = getLocalStorageSafe();
+        if (!store) return false;
+        store.setItem(key, value);
         return true;
       } catch (retryErr) {
-        console.warn('LocalStorage write skipped after prune (data safely in memory/IDB):', retryErr);
+        console.warn('LocalStorage write skipped (data safely in memory/IDB):', retryErr);
         return false;
       }
     }
   },
 
   removeItem(key: string): void {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
-      return;
-    }
+    memoryLocalFallback.delete(key);
     try {
-      window.localStorage.removeItem(key);
+      const store = getLocalStorageSafe();
+      store?.removeItem(key);
     } catch {
       // ignore
     }
   },
 
   clear(): void {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
-      return;
-    }
+    memoryLocalFallback.clear();
     try {
-      window.localStorage.clear();
+      const store = getLocalStorageSafe();
+      store?.clear();
     } catch {
       // ignore
     }
@@ -229,13 +257,14 @@ export const safeLocalStorage = {
    * while preserving user session and cloaking configuration.
    */
   autoPruneStorage(): void {
-    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return;
     try {
+      const store = getLocalStorageSafe();
+      if (!store) return;
       const keysToPrune: string[] = [];
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const k = window.localStorage.key(i);
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
         if (k && !k.includes('session') && !k.includes('cloak') && !k.includes('sound')) {
-          const val = window.localStorage.getItem(k);
+          const val = store.getItem(k);
           // Only prune genuinely huge entries (>150KB) so compact saved account avatars stay intact
           if (val && val.length > 150000) {
             keysToPrune.push(k);
@@ -243,8 +272,52 @@ export const safeLocalStorage = {
         }
       }
       for (const k of keysToPrune) {
-        window.localStorage.removeItem(k);
+        store.removeItem(k);
       }
+    } catch {
+      // ignore
+    }
+  },
+};
+
+export const safeSessionStorage = {
+  getItem(key: string): string | null {
+    try {
+      const store = getSessionStorageSafe();
+      if (!store) return memorySessionFallback.get(key) ?? null;
+      return store.getItem(key);
+    } catch {
+      return memorySessionFallback.get(key) ?? null;
+    }
+  },
+
+  setItem(key: string, value: string): boolean {
+    memorySessionFallback.set(key, value);
+    try {
+      const store = getSessionStorageSafe();
+      if (!store) return false;
+      store.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  removeItem(key: string): void {
+    memorySessionFallback.delete(key);
+    try {
+      const store = getSessionStorageSafe();
+      store?.removeItem(key);
+    } catch {
+      // ignore
+    }
+  },
+
+  clear(): void {
+    memorySessionFallback.clear();
+    try {
+      const store = getSessionStorageSafe();
+      store?.clear();
     } catch {
       // ignore
     }
