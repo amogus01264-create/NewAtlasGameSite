@@ -70,7 +70,9 @@ import {
 import {
   loadAllGameProgressForUser,
   loadAndMergeAccountLibraryFromCloud,
+  loadMostPlayedGames,
   recordGamePlayOnAccount,
+  recordGlobalGamePlay,
   syncAccountLibraryToCloud,
 } from './services/progressService';
 import {
@@ -308,6 +310,40 @@ export default function App() {
     () => buildDeduplicatedAllGames(games, catalogItems),
     [games, catalogItems]
   );
+
+  // Site-wide most played games for the Featured grid on HomeScreen
+  const [mostPlayedGames, setMostPlayedGames] = useState<CustomGame[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    loadMostPlayedGames(6)
+      .then((topGames) => {
+        if (active && topGames.length > 0) {
+          setMostPlayedGames(topGames);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const enrichedMostPlayedGames = useMemo(() => {
+    if (mostPlayedGames.length === 0) return [];
+    const byId = new Map<string, CustomGame>();
+    for (const g of allExportableGames) {
+      byId.set(g.id, g);
+    }
+    return mostPlayedGames.map((statGame) => {
+      const live = byId.get(statGame.id);
+      if (!live) return statGame;
+      return {
+        ...live,
+        playedCount: Math.max(statGame.playedCount || 0, live.playedCount || 0),
+        lastPlayed: statGame.lastPlayed || live.lastPlayed,
+      };
+    });
+  }, [mostPlayedGames, allExportableGames]);
 
   // Account-scoped friends list: Solves "when changing accounts, your friends carry over"
   const [friends, setFriends] = useState<Friend[]>(() => {
@@ -632,14 +668,45 @@ export default function App() {
   const handlePlayGame = useCallback((game: CustomGame) => {
     sounds.playLaunch();
     setActiveGame(game);
+    const nowIso = new Date().toISOString();
     setRecentGames(recordRecentlyPlayed(game));
     setGames((prev) =>
       prev.map((g) =>
         g.id === game.id
-          ? { ...g, playedCount: (g.playedCount || 0) + 1, lastPlayed: new Date().toISOString() }
+          ? { ...g, playedCount: (g.playedCount || 0) + 1, lastPlayed: nowIso }
           : g
       )
     );
+    // Track site-wide plays for all visitors (guests and signed-in accounts)
+    if (
+      game.url &&
+      (game.url.startsWith('https://') || game.url.startsWith('http://') || game.url.startsWith('/'))
+    ) {
+      recordGlobalGamePlay(game).catch(() => null);
+      setMostPlayedGames((prev) => {
+        const existingIdx = prev.findIndex((g) => g.id === game.id);
+        let next: CustomGame[];
+        if (existingIdx >= 0) {
+          next = prev.map((g, i) =>
+            i === existingIdx
+              ? { ...g, playedCount: (g.playedCount || 0) + 1, lastPlayed: nowIso }
+              : g
+          );
+        } else {
+          next = [
+            ...prev,
+            {
+              ...game,
+              playedCount: 1,
+              lastPlayed: nowIso,
+            },
+          ];
+        }
+        return next
+          .sort((a, b) => (b.playedCount || 0) - (a.playedCount || 0))
+          .slice(0, 6);
+      });
+    }
     if (userProfile && !userProfile.isGuest) {
       recordGamePlayOnAccount(userProfile.gamertag, game).catch(() => null);
     }
@@ -1246,6 +1313,7 @@ export default function App() {
             onOpenSafetyModal={() => setSafetyModalOpen(true)}
             onSurpriseMe={handleSurpriseMe}
             recentGamesList={recentGames.map((r) => r.game)}
+            mostPlayedGames={enrichedMostPlayedGames}
             hasActiveMusic={Boolean(currentTrack)}
           />
         )}

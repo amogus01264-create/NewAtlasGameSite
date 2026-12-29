@@ -78,6 +78,26 @@ service cloud.firestore {
         && (!('collections' in data) || (data.collections is list && data.collections.size() <= 24));
     }
 
+    // Site-Wide Game Stats Validation Helper
+    function isValidGameStats(data) {
+      return data.keys().hasAll(['gameId', 'title', 'url', 'playCount', 'lastPlayedAt'])
+        && data.keys().hasOnly(['gameId', 'title', 'url', 'proxyPath', 'thumbnail', 'fallbackThumbnail', 'genre', 'source', 'sourceName', 'launchMode', 'isPreset', 'playCount', 'lastPlayedAt'])
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 160
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 1000
+        && (data.url.matches('^https?://.*') || data.url.matches('^/.*'))
+        && (data.playCount is int || data.playCount is float) && data.playCount >= 1 && data.playCount <= 100000000
+        && data.lastPlayedAt is string && data.lastPlayedAt.size() <= 64
+        && (!('proxyPath' in data) || (data.proxyPath is string && data.proxyPath.size() <= 500))
+        && (!('thumbnail' in data) || (data.thumbnail is string && data.thumbnail.size() <= 1000 && (data.thumbnail == '' || data.thumbnail.matches('^https?://.*') || data.thumbnail.matches('^/.*'))))
+        && (!('fallbackThumbnail' in data) || (data.fallbackThumbnail is string && data.fallbackThumbnail.size() <= 1000 && (data.fallbackThumbnail == '' || data.fallbackThumbnail.matches('^https?://.*') || data.fallbackThumbnail.matches('^/.*'))))
+        && (!('genre' in data) || (data.genre is string && data.genre.size() <= 40))
+        && (!('source' in data) || (data.source is string && data.source.size() <= 40))
+        && (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 60))
+        && (!('launchMode' in data) || data.launchMode in ['direct', 'proxy'])
+        && (!('isPreset' in data) || data.isPreset is bool);
+    }
+
     // Connection test document
     match /test/{testId} {
       allow read: if true;
@@ -123,6 +143,20 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/accounts/$(username));
         allow delete: if isValidId(username) && docId == 'state';
       }
+    }
+
+    match /gameStats/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if request.query.limit <= 25;
+      allow create: if isValidId(gameId)
+        && isValidGameStats(incoming())
+        && incoming().playCount == 1;
+      allow update: if isValidId(gameId)
+        && isValidGameStats(incoming())
+        && incoming().gameId == existing().gameId
+        && incoming().playCount == existing().playCount + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'url', 'proxyPath', 'thumbnail', 'fallbackThumbnail', 'genre', 'source', 'sourceName', 'launchMode', 'isPreset', 'playCount', 'lastPlayedAt']);
+      allow delete: if false;
     }
 
     match /follows/{followId} {

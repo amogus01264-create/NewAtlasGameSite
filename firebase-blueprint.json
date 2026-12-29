@@ -130,6 +130,27 @@
         "updatedAt": { "type": "string", "description": "ISO timestamp of latest library sync" }
       },
       "required": ["updatedAt"]
+    },
+    "GameStats": {
+      "title": "GameStats",
+      "description": "Site-wide play counter and compact launch metadata for ranking Featured most played games",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "description": "Original game ID" },
+        "title": { "type": "string", "description": "Game title" },
+        "url": { "type": "string", "description": "Shareable game launch URL (http(s) or relative path)" },
+        "proxyPath": { "type": "string", "description": "Optional proxy route path" },
+        "thumbnail": { "type": "string", "description": "Optional remote or relative thumbnail URL" },
+        "fallbackThumbnail": { "type": "string", "description": "Optional fallback thumbnail URL" },
+        "genre": { "type": "string", "description": "Game genre" },
+        "source": { "type": "string", "description": "Catalog source identifier" },
+        "sourceName": { "type": "string", "description": "Display name of catalog source" },
+        "launchMode": { "type": "string", "enum": ["direct", "proxy"], "description": "Preferred launch mode" },
+        "isPreset": { "type": "boolean", "description": "Whether the game is a built-in preset" },
+        "playCount": { "type": "number", "description": "Total plays recorded across the site" },
+        "lastPlayedAt": { "type": "string", "description": "ISO timestamp of the latest play" }
+      },
+      "required": ["gameId", "title", "url", "playCount", "lastPlayedAt"]
     }
   },
   "firestore": {
@@ -144,6 +165,10 @@
     "/accounts/{username}/library/{docId}": {
       "schema": "AccountLibrary",
       "description": "Account-synced library state (state doc)"
+    },
+    "/gameStats/{gameId}": {
+      "schema": "GameStats",
+      "description": "Site-wide game play counts for the Featured most played section"
     },
     "/follows/{followId}": {
       "schema": "FollowRelation",

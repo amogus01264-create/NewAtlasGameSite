@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CustomGame, Friend, UserProfile, LiveStream } from '../types';
-import { Plus, UserPlus, Play, Lock, Settings, Radio, Eye, ShieldCheck, Shuffle } from 'lucide-react';
+import { Plus, UserPlus, Play, Lock, Settings, Radio, Eye, ShieldCheck, Shuffle, TrendingUp } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { MISSING_TEXTURE_DATA_URL } from '../utils/assets';
 
@@ -21,6 +21,7 @@ interface HomeScreenProps {
   onOpenSafetyModal?: () => void;
   onSurpriseMe?: () => void;
   recentGamesList?: CustomGame[];
+  mostPlayedGames?: CustomGame[];
   hasActiveMusic?: boolean;
 }
 
@@ -41,6 +42,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSafetyModal,
   onSurpriseMe,
   recentGamesList,
+  mostPlayedGames = [],
   hasActiveMusic = false,
 }) => {
   const [guestNoticeOpen, setGuestNoticeOpen] = useState(false);
@@ -55,8 +57,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const subRecent1 = recentGames[1];
   const subRecent2 = recentGames[2];
 
-  // Featured grid: up to 6 games
-  const featuredGames = games.slice(0, 6);
+  // Featured grid: top 6 most played games across the site (falling back to local games by play count)
+  const featuredGames = (() => {
+    const picked: CustomGame[] = [];
+    const seen = new Set<string>();
+    for (const g of mostPlayedGames) {
+      if (picked.length >= 6) break;
+      if (g && g.id && !seen.has(g.id)) {
+        seen.add(g.id);
+        picked.push(g);
+      }
+    }
+    if (picked.length < 6) {
+      for (const g of sortedByPlays) {
+        if (picked.length >= 6) break;
+        if (g && g.id && !seen.has(g.id)) {
+          seen.add(g.id);
+          picked.push(g);
+        }
+      }
+    }
+    return picked;
+  })();
 
   // Active / online friends
   const activeFriends = friends.filter((f) => f.status === 'online' || f.status === 'playing');
@@ -455,12 +477,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        {/* ================= COLUMN 3: FEATURED / CUSTOM GAMES (3x2 Grid) ================= */}
+        {/* ================= COLUMN 3: FEATURED / MOST PLAYED GAMES (3x2 Grid) ================= */}
         <div className="lg:col-span-6 flex flex-col space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">
-              FEATURED
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">
+                FEATURED
+              </h2>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-300/80 uppercase tracking-wide">
+                <TrendingUp className="w-3 h-3" />
+                Most Played
+              </span>
+            </div>
             <div className="flex items-center gap-3">
               {onSurpriseMe && (
                 <button
@@ -493,6 +521,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               const game = featuredGames[index];
 
               if (game) {
+                const playTotal = Math.max(0, Math.round(Number(game.playedCount) || 0));
                 return (
                   <div
                     key={game.id}
@@ -503,16 +532,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     className="atlas-tile group relative aspect-square rounded-sm overflow-hidden bg-[#181228] border border-slate-700/70 cursor-pointer shadow-lg"
                   >
                     <img
-                      src={game.thumbnail}
+                      src={game.thumbnail || MISSING_TEXTURE_DATA_URL}
                       alt={game.title}
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (game.fallbackThumbnail && img.src !== game.fallbackThumbnail) {
+                          img.src = game.fallbackThumbnail;
+                        } else if (img.src !== MISSING_TEXTURE_DATA_URL) {
+                          img.src = MISSING_TEXTURE_DATA_URL;
+                        }
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent opacity-85 group-hover:opacity-95 transition-opacity" />
                     <div className="absolute bottom-2 left-2 right-2">
                       <span className="text-xs font-black text-white uppercase truncate block drop-shadow">
                         {game.title}
                       </span>
+                      {playTotal > 0 && (
+                        <span className="text-[10px] font-semibold text-violet-200/90 tabular-nums drop-shadow block mt-0.5">
+                          {playTotal.toLocaleString()} {playTotal === 1 ? 'play' : 'plays'}
+                        </span>
+                      )}
                     </div>
 
                     {/* Quick Play Icon on Hover */}

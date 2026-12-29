@@ -7,6 +7,8 @@ import {
   collection,
   limit,
   query,
+  increment,
+  orderBy,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { CustomGame, GameProgressRecord } from '../types';
@@ -543,5 +545,123 @@ export async function deleteAccountProgressAndLibrary(username: string): Promise
     await deleteDoc(doc(db, 'accounts', cleanUser, 'library', 'state')).catch(() => null);
   } catch {
     // ignore cleanup errors
+  }
+}
+
+function isShareableUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= 1000 &&
+    (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/'))
+  );
+}
+
+function sanitizeRemoteThumbnail(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (trimmed === '') return '';
+  if (
+    trimmed.length <= 1000 &&
+    (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/'))
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
+/**
+ * Atomically increments the site-wide play counter for a shareable game in /gameStats/{docId}.
+ * Works for both signed-in accounts and guests so Featured reflects total site plays.
+ */
+export async function recordGlobalGamePlay(game: CustomGame): Promise<void> {
+  if (!game?.id || !game?.title) return;
+  if (!isShareableUrl(game.url)) return;
+
+  const docId = toSafeGameDocId(game.id);
+  const path = `gameStats/${docId}`;
+  const nowIso = new Date().toISOString();
+
+  const payload: Record<string, unknown> = {
+    gameId: String(game.id).slice(0, 160),
+    title: String(game.title).slice(0, 160),
+    url: game.url.trim().slice(0, 1000),
+    playCount: increment(1),
+    lastPlayedAt: nowIso,
+  };
+
+  const thumb = sanitizeRemoteThumbnail(game.thumbnail);
+  if (thumb !== null) payload.thumbnail = thumb;
+
+  const fallbackThumb = sanitizeRemoteThumbnail(game.fallbackThumbnail);
+  if (fallbackThumb) payload.fallbackThumbnail = fallbackThumb;
+
+  if (game.proxyPath && typeof game.proxyPath === 'string') {
+    payload.proxyPath = game.proxyPath.slice(0, 500);
+  }
+  if (game.genre && typeof game.genre === 'string') {
+    payload.genre = game.genre.slice(0, 40);
+  }
+  if (game.source && typeof game.source === 'string') {
+    payload.source = game.source.slice(0, 40);
+  }
+  if (game.sourceName && typeof game.sourceName === 'string') {
+    payload.sourceName = game.sourceName.slice(0, 60);
+  }
+  if (game.launchMode === 'direct' || game.launchMode === 'proxy') {
+    payload.launchMode = game.launchMode;
+  }
+  if (typeof game.isPreset === 'boolean') {
+    payload.isPreset = game.isPreset;
+  }
+
+  try {
+    await setDoc(doc(db, 'gameStats', docId), payload, { merge: true });
+  } catch (err) {
+    console.warn('recordGlobalGamePlay skipped:', path, err);
+  }
+}
+
+/**
+ * One-time bounded query loading the top most-played games across the entire site.
+ */
+export async function loadMostPlayedGames(maxCount = 6): Promise<CustomGame[]> {
+  const safeLimit = Math.max(1, Math.min(25, Math.floor(maxCount)));
+  const path = 'gameStats';
+  try {
+    const q = query(
+      collection(db, 'gameStats'),
+      orderBy('playCount', 'desc'),
+      limit(safeLimit)
+    );
+    const snap = await getDocs(q);
+    const out: CustomGame[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data();
+      if (!d || !isShareableUrl(d.url) || !d.title) return;
+      out.push({
+        id: String(d.gameId || docSnap.id),
+        title: String(d.title),
+        url: String(d.url),
+        proxyPath: typeof d.proxyPath === 'string' ? d.proxyPath : undefined,
+        thumbnail: typeof d.thumbnail === 'string' ? d.thumbnail : '',
+        fallbackThumbnail: typeof d.fallbackThumbnail === 'string' ? d.fallbackThumbnail : undefined,
+        genre: typeof d.genre === 'string' ? (d.genre as CustomGame['genre']) : 'Arcade',
+        description: '',
+        addedAt: typeof d.lastPlayedAt === 'string' ? d.lastPlayedAt : new Date().toISOString(),
+        playedCount: Math.max(0, Math.round(Number(d.playCount) || 0)),
+        lastPlayed: typeof d.lastPlayedAt === 'string' ? d.lastPlayedAt : undefined,
+        favorite: false,
+        launchMode: d.launchMode === 'proxy' ? 'proxy' : 'direct',
+        isPreset: Boolean(d.isPreset),
+        source: typeof d.source === 'string' ? (d.source as CustomGame['source']) : undefined,
+        sourceName: typeof d.sourceName === 'string' ? d.sourceName : undefined,
+      });
+    });
+    return out;
+  } catch (err) {
+    console.warn('loadMostPlayedGames failed:', path, err);
+    return [];
   }
 }
