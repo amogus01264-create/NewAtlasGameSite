@@ -276,7 +276,7 @@ export const MusicScreen: React.FC<MusicScreenProps> = ({
   const isLikedId = (id: string) => likedTracks.some((t) => t.id === id);
 
   return (
-    <div className="relative z-10 w-full px-6 sm:px-8 py-4 max-w-7xl mx-auto select-none">
+    <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-4 max-w-7xl mx-auto select-none">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* ================= LEFT SIDEBAR ================= */}
         <aside className="lg:col-span-3 flex flex-col gap-4">

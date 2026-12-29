@@ -50,7 +50,7 @@ export const StreamsScreen: React.FC<StreamsScreenProps> = ({
   };
 
   return (
-    <div className="relative z-10 w-full px-6 sm:px-8 py-3 select-none space-y-6">
+    <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none space-y-5 sm:space-y-6">
       {/* Top Banner & Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 bg-gradient-to-r from-red-950/40 via-[#161a29] to-[#121624] border border-red-500/20 rounded-2xl shadow-xl">
         <div className="flex items-center gap-4">

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CustomGame, Friend, UserProfile, LiveStream } from '../types';
-import { Plus, UserPlus, Play, Lock, Settings, Radio, Eye, ShieldCheck } from 'lucide-react';
+import { Plus, UserPlus, Play, Lock, Settings, Radio, Eye, ShieldCheck, Shuffle } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { MISSING_TEXTURE_DATA_URL } from '../utils/assets';
 
@@ -19,6 +19,8 @@ interface HomeScreenProps {
   onViewAllStreams?: () => void;
   onPromptSignIn?: () => void;
   onOpenSafetyModal?: () => void;
+  onSurpriseMe?: () => void;
+  recentGamesList?: CustomGame[];
   hasActiveMusic?: boolean;
 }
 
@@ -37,12 +39,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onViewAllStreams,
   onPromptSignIn,
   onOpenSafetyModal,
+  onSurpriseMe,
+  recentGamesList,
   hasActiveMusic = false,
 }) => {
   const [guestNoticeOpen, setGuestNoticeOpen] = useState(false);
 
-  // Sort games: recently played first, then rest
-  const recentGames = [...games].sort((a, b) => (b.playedCount || 0) - (a.playedCount || 0));
+  // Sort games: recorded recently played first, falling back to playedCount
+  const sortedByPlays = [...games].sort((a, b) => (b.playedCount || 0) - (a.playedCount || 0));
+  const recentGames =
+    recentGamesList && recentGamesList.length > 0
+      ? [...recentGamesList, ...sortedByPlays.filter((g) => !recentGamesList.some((r) => r.id === g.id))]
+      : sortedByPlays;
   const mainRecent = recentGames[0];
   const subRecent1 = recentGames[1];
   const subRecent2 = recentGames[2];
@@ -64,7 +72,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div className="relative z-10 w-full px-6 sm:px-8 py-3 select-none">
+    <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none">
       {/* Guest Notice Modal */}
       {guestNoticeOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -454,6 +462,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               FEATURED
             </h2>
             <div className="flex items-center gap-3">
+              {onSurpriseMe && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playLaunch();
+                    onSurpriseMe();
+                  }}
+                  className="text-xs text-emerald-300 hover:text-white font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  title="Launch a random game"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>Surprise Me</span>
+                </button>
+              )}
               <button
                 onClick={onOpenAddGame}
                 className="text-xs text-[#8b5cf6] hover:text-white font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"

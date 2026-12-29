@@ -215,7 +215,7 @@ export const EmulatorsScreen: React.FC = () => {
   // ================= VIEW 1: CONSOLES GRID =================
   if (!activeConsole) {
     return (
-      <div className="relative z-10 w-full px-6 sm:px-8 py-4 select-none max-w-[1440px] mx-auto">
+      <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-4 select-none max-w-[1440px] mx-auto">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
           <div>
@@ -315,7 +315,7 @@ export const EmulatorsScreen: React.FC = () => {
 
   // ================= VIEW 2: SELECTED CONSOLE GAME BROWSER =================
   return (
-    <div className="relative z-10 w-full px-6 sm:px-8 py-4 select-none max-w-[1440px] mx-auto">
+    <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-4 select-none max-w-[1440px] mx-auto">
       {/* Console Browser Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div className="flex items-center gap-3.5 min-w-0">

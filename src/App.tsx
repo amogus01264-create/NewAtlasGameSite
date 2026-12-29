@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   CustomGame,
+  FollowRelation,
   Friend,
   FriendRequest,
+  GameProgressRecord,
   NavTab,
   NetworkUser,
   UserProfile,
@@ -38,6 +40,7 @@ import { StartStreamModal } from './components/StartStreamModal';
 import { LiveStreamPlayerModal } from './components/LiveStreamPlayerModal';
 import { StealthView } from './components/StealthView';
 import { SignInModal } from './components/SignInModal';
+import { QuickSearchModal } from './components/QuickSearchModal';
 import { MISSING_TEXTURE_DATA_URL } from './utils/assets';
 import { Radio, Trash2, AlertCircle, Tv, Loader2, X, AlertTriangle } from 'lucide-react';
 import { getSavedTabCloak, applyTabCloak, shouldPromptAboutBlankOnLaunch } from './services/tabCloak';
@@ -55,6 +58,22 @@ import {
   savePlaylists,
 } from './services/musicService';
 import {
+  RecentGameEntry,
+  LIBRARY_UPDATED_EVENT,
+  loadRecentGames,
+  recordRecentlyPlayed,
+  loadHiddenGamesMap,
+  exportAmethystBackupJson,
+  validateAndParseBackupJson,
+  applyImportedBackupToStorage,
+} from './services/qolService';
+import {
+  loadAllGameProgressForUser,
+  loadAndMergeAccountLibraryFromCloud,
+  recordGamePlayOnAccount,
+  syncAccountLibraryToCloud,
+} from './services/progressService';
+import {
   getSavedSession,
   saveSession,
   getFriendsForUser,
@@ -63,6 +82,10 @@ import {
   saveRequestsForUser,
   subscribeToFriends,
   subscribeToRequests,
+  subscribeToFollowing,
+  subscribeToFollowers,
+  followUserAsync,
+  unfollowUserAsync,
   sendFriendRequestCloud,
   acceptFriendRequestCloud,
   declineFriendRequestCloud,
@@ -192,6 +215,11 @@ export default function App() {
   const [musicInitialSection, setMusicInitialSection] = useState<'discover' | 'queue'>('discover');
   const [likedTracks, setLikedTracks] = useState<MusicTrack[]>([]);
   const [musicPlaylists, setMusicPlaylists] = useState<MusicPlaylist[]>([]);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [recentGames, setRecentGames] = useState<RecentGameEntry[]>(() => loadRecentGames());
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const [sleepTimerEndsAt, setSleepTimerEndsAt] = useState<number | null>(null);
+  const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);
 
   // Apply saved tab disguise on startup and on change
   useEffect(() => {
@@ -293,6 +321,11 @@ export default function App() {
     return getRequestsForUser(userProfile.gamertag);
   });
 
+  // Account-scoped Follow relationships & cloud-synced game progress count
+  const [following, setFollowing] = useState<FollowRelation[]>([]);
+  const [followers, setFollowers] = useState<FollowRelation[]>([]);
+  const [savedProgressMap, setSavedProgressMap] = useState<Record<string, GameProgressRecord>>({});
+
   // When active user account changes, subscribe to realtime friends and requests from Cloud Firestore
   useEffect(() => {
     if (userProfile && !userProfile.isGuest) {
@@ -307,6 +340,60 @@ export default function App() {
       const unsubRequests = subscribeToRequests(userProfile.gamertag, (liveRequests) => {
         setRequests(liveRequests);
       });
+      const unsubFollowing = subscribeToFollowing(userProfile.gamertag, (liveFollowing) => {
+        setFollowing(liveFollowing);
+      });
+      const unsubFollowers = subscribeToFollowers(userProfile.gamertag, (liveFollowers) => {
+        setFollowers(liveFollowers);
+      });
+
+      // Hydrate account-synced library & game progress once per sign-in
+      let cancelledHydration = false;
+      let librarySyncTimer: number | null = null;
+      let isHydrating = true;
+
+      Promise.all([
+        loadAndMergeAccountLibraryFromCloud(userProfile.gamertag),
+        loadAllGameProgressForUser(userProfile.gamertag),
+      ])
+        .then(([libRes, progressList]) => {
+          if (cancelledHydration) return;
+          setRecentGames(libRes.recentGames);
+          setLibraryVersion((v) => v + 1);
+          const nextMap: Record<string, GameProgressRecord> = {};
+          for (const rec of progressList) {
+            nextMap[rec.gameId] = rec;
+          }
+          setSavedProgressMap(nextMap);
+          if (progressList.length > 0) {
+            setGames((prev) =>
+              prev.map((g) => {
+                const p = nextMap[g.id];
+                if (!p) return g;
+                return {
+                  ...g,
+                  playedCount: Math.max(g.playedCount || 0, p.playedCount || 0),
+                  lastPlayed: p.lastPlayed || g.lastPlayed,
+                };
+              })
+            );
+          }
+          window.setTimeout(() => {
+            isHydrating = false;
+          }, 400);
+        })
+        .catch(() => {
+          isHydrating = false;
+        });
+
+      const handleLibraryChangeForCloud = () => {
+        if (isHydrating || cancelledHydration) return;
+        if (librarySyncTimer !== null) window.clearTimeout(librarySyncTimer);
+        librarySyncTimer = window.setTimeout(() => {
+          syncAccountLibraryToCloud(userProfile.gamertag).catch(() => null);
+        }, 1800);
+      };
+      window.addEventListener(LIBRARY_UPDATED_EVENT, handleLibraryChangeForCloud);
 
       // 3. Keep signed-in user's own avatar synced with Cloud Firestore without clobbering local custom images
       let syncedLocalUp = false;
@@ -345,13 +432,21 @@ export default function App() {
       });
 
       return () => {
+        cancelledHydration = true;
+        if (librarySyncTimer !== null) window.clearTimeout(librarySyncTimer);
+        window.removeEventListener(LIBRARY_UPDATED_EVENT, handleLibraryChangeForCloud);
         unsubFriends();
         unsubRequests();
+        unsubFollowing();
+        unsubFollowers();
         unsubOwn();
       };
     } else {
       setFriends([]);
       setRequests([]);
+      setFollowing([]);
+      setFollowers([]);
+      setSavedProgressMap({});
     }
   }, [userProfile?.gamertag, userProfile?.isGuest]);
 
@@ -534,9 +629,10 @@ export default function App() {
     });
   };
 
-  const handlePlayGame = (game: CustomGame) => {
+  const handlePlayGame = useCallback((game: CustomGame) => {
     sounds.playLaunch();
     setActiveGame(game);
+    setRecentGames(recordRecentlyPlayed(game));
     setGames((prev) =>
       prev.map((g) =>
         g.id === game.id
@@ -544,7 +640,18 @@ export default function App() {
           : g
       )
     );
-  };
+    if (userProfile && !userProfile.isGuest) {
+      recordGamePlayOnAccount(userProfile.gamertag, game).catch(() => null);
+    }
+  }, [userProfile?.gamertag, userProfile?.isGuest]);
+
+  const handleSurpriseMe = useCallback(() => {
+    const hiddenMap = loadHiddenGamesMap();
+    const pool = allExportableGames.filter((g) => !hiddenMap[g.id]);
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    handlePlayGame(pick);
+  }, [allExportableGames, handlePlayGame]);
 
   // Actions: Friend Requests & Approval Flow (Cloud Synced)
   const handleSendRequest = (targetUser: NetworkUser) => {
@@ -612,6 +719,36 @@ export default function App() {
       unfriendUsersAsync(userProfile.gamertag, friendToRemove.username).catch(console.error);
     }
   };
+
+  // Actions: Follow / Unfollow (One-way relationship in Firestore)
+  const handleFollowUser = useCallback(
+    async (targetUser: { username: string; avatarPic?: string }) => {
+      if (!userProfile || userProfile.isGuest) return;
+      const targetLower = targetUser.username.trim().toLowerCase();
+      if (!targetLower || targetLower === userProfile.gamertag.trim().toLowerCase()) return;
+      try {
+        const rel = await followUserAsync(userProfile, targetUser);
+        if (rel) {
+          setFollowing((prev) =>
+            prev.some((f) => f.target.toLowerCase() === targetLower) ? prev : [rel, ...prev]
+          );
+        }
+      } catch (err) {
+        console.warn('handleFollowUser error:', err);
+      }
+    },
+    [userProfile]
+  );
+
+  const handleUnfollowUser = useCallback(
+    async (targetUsername: string) => {
+      if (!userProfile || userProfile.isGuest) return;
+      const targetLower = targetUsername.trim().toLowerCase();
+      setFollowing((prev) => prev.filter((f) => f.target.toLowerCase() !== targetLower));
+      await unfollowUserAsync(userProfile.gamertag, targetUsername).catch(() => null);
+    },
+    [userProfile]
+  );
 
   // Actions: Audio
   const handleToggleMute = () => {
@@ -750,6 +887,144 @@ export default function App() {
     [musicQueue.length]
   );
 
+  const handleJumpToQueueIndex = useCallback(
+    (idx: number) => {
+      const target = musicQueue[idx];
+      if (!target) return;
+      setMusicQueueIndex(idx);
+      setCurrentTrack(target);
+      setIsMusicPlaying(true);
+      setPlayNonce((n) => n + 1);
+    },
+    [musicQueue]
+  );
+
+  const handleMoveQueueItem = useCallback((fromIndex: number, direction: 'up' | 'down') => {
+    const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+    setMusicQueue((prev) => {
+      if (toIndex < 0 || toIndex >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, moved);
+      return copy;
+    });
+    setMusicQueueIndex((currIdx) => {
+      if (currIdx === fromIndex) return toIndex;
+      if (currIdx === toIndex) return fromIndex;
+      return currIdx;
+    });
+  }, []);
+
+  const handleClearMusicQueue = useCallback(() => {
+    if (currentTrack) {
+      setMusicQueue([currentTrack]);
+      setMusicQueueIndex(0);
+    } else {
+      setMusicQueue([]);
+      setMusicQueueIndex(-1);
+    }
+  }, [currentTrack]);
+
+  const handleSetSleepTimer = useCallback((minutes: number | null) => {
+    if (!minutes || minutes <= 0) {
+      setSleepTimerEndsAt(null);
+      setSleepTimerRemainingSec(null);
+      return;
+    }
+    setSleepTimerEndsAt(Date.now() + minutes * 60 * 1000);
+    setSleepTimerRemainingSec(minutes * 60);
+  }, []);
+
+  useEffect(() => {
+    if (!sleepTimerEndsAt) return;
+    const tick = () => {
+      const rem = Math.ceil((sleepTimerEndsAt - Date.now()) / 1000);
+      if (rem <= 0) {
+        setSleepTimerEndsAt(null);
+        setSleepTimerRemainingSec(null);
+        setIsMusicPlaying(false);
+      } else {
+        setSleepTimerRemainingSec(rem);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [sleepTimerEndsAt]);
+
+  // System media keys & lock-screen metadata via MediaSession API
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    if (!currentTrack) {
+      ms.metadata = null;
+      return;
+    }
+    try {
+      ms.metadata = new MediaMetadata({
+        title: currentTrack.title || 'Untitled',
+        artist: currentTrack.artist || 'Unknown Artist',
+        album: currentTrack.sourceName || 'Amethyst Music',
+        artwork: currentTrack.artwork ? [{ src: currentTrack.artwork }] : [],
+      });
+    } catch {}
+    try {
+      ms.setActionHandler('play', () => setIsMusicPlaying(true));
+      ms.setActionHandler('pause', () => setIsMusicPlaying(false));
+      ms.setActionHandler('previoustrack', () => handleMusicPrev());
+      ms.setActionHandler('nexttrack', () => handleMusicNext());
+      ms.setActionHandler('seekto', (details) => {
+        if (typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) {
+          setMusicSeekSignal((prev) => ({ seq: (prev?.seq || 0) + 1, timeSec: details.seekTime! }));
+        }
+      });
+    } catch {}
+  }, [currentTrack, handleMusicPrev, handleMusicNext]);
+
+  const handleExportBackup = useCallback(() => {
+    const json = exportAmethystBackupJson({
+      customGames: games,
+      likedTracks,
+      playlists: musicPlaylists,
+    });
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'amethyst-backup.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }, [games, likedTracks, musicPlaylists]);
+
+  const handleImportBackup = useCallback((rawJson: string): { summary: string } => {
+    const backup = validateAndParseBackupJson(rawJson);
+    applyImportedBackupToStorage(backup);
+
+    setGames((prev) => {
+      const presets = prev.filter((g) => isGamePreset(g));
+      const existingCustom = prev.filter((g) => !isGamePreset(g));
+      const mergedMap = new Map<string, CustomGame>();
+      for (const g of existingCustom) mergedMap.set(g.id, g);
+      for (const g of backup.customGames) mergedMap.set(g.id, { ...g, isPreset: false });
+      const next = [...presets, ...Array.from(mergedMap.values())];
+      atlasStorage.setItemSync('atlas_custom_games', JSON.stringify(next));
+      return next;
+    });
+
+    setLikedTracks(backup.likedTracks);
+    setMusicPlaylists(backup.playlists);
+    setRecentGames(backup.recentGames);
+    setLibraryVersion((v) => v + 1);
+
+    const favCount = Object.keys(backup.favorites).length;
+    const colCount = backup.collections.length;
+    return {
+      summary: `Restored ${backup.customGames.length} custom games, ${favCount} favorites, ${colCount} folders, ${backup.likedTracks.length} liked songs & ${backup.playlists.length} playlists.`,
+    };
+  }, []);
+
   const handleToggleLikeTrack = useCallback((track: MusicTrack) => {
     setLikedTracks((prev) =>
       prev.some((t) => t.id === track.id)
@@ -816,14 +1091,33 @@ export default function App() {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
-      if (e.key === 'p' || e.key === 'P' || e.key === '`') {
+      // Ctrl+K / Cmd+K opens global quick search from anywhere
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        setQuickSearchOpen((open) => !open);
+        return;
+      }
+
+      if (isTyping) return;
+
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setQuickSearchOpen(true);
+        return;
+      }
+
+      // Shift+P is reserved for in-game Pause overlay inside GameRunnerModal
+      if ((e.key === 'p' || e.key === 'P' || e.key === '`') && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         setStealthActive((s) => !s);
       } else if (e.key === 'Escape') {
-        if (addGameOpen) setAddGameOpen(false);
+        if (quickSearchOpen) setQuickSearchOpen(false);
+        else if (addGameOpen) setAddGameOpen(false);
         else if (friendBrowserOpen) setFriendBrowserOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
         else if (tabCloakOpen) setTabCloakOpen(false);
@@ -836,7 +1130,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [addGameOpen, friendBrowserOpen, settingsOpen, tabCloakOpen, startStreamOpen, watchingStream, activeGame, stealthActive]);
+  }, [quickSearchOpen, addGameOpen, friendBrowserOpen, settingsOpen, tabCloakOpen, startStreamOpen, watchingStream, activeGame, stealthActive]);
 
   // If user is not signed in and has no saved session, show the SignInModal
   if (!userProfile) {
@@ -844,7 +1138,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#0b0912] text-white overflow-x-hidden font-sans">
+    <div className="relative min-h-[100dvh] flex flex-col bg-[#0b0912] text-white overflow-x-hidden font-sans">
       {/* Ambient Amethyst Crystal Backdrop */}
       <div className="atlas-neon-grid" />
       <img
@@ -916,6 +1210,7 @@ export default function App() {
         }}
         onOpenTabCloak={() => setTabCloakOpen(true)}
         onOpenDownloadLite={() => setDownloadLiteOpen(true)}
+        onOpenQuickSearch={() => setQuickSearchOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenStartStream={() => handleOpenStartStream(activeGame || null)}
         activeStreamsCount={activeStreams.length}
@@ -926,7 +1221,7 @@ export default function App() {
       />
 
       {/* Main Dynamic View */}
-      <main className={`relative z-10 flex-1 w-full ${currentTrack ? 'pb-28' : 'pb-14'}`}>
+      <main className={`relative z-10 flex-1 w-full ${currentTrack ? 'pb-40 sm:pb-28' : 'pb-14'}`}>
         {currentTab === 'HOME' && (
           <HomeScreen
             games={games}
@@ -949,6 +1244,8 @@ export default function App() {
             onViewAllStreams={() => setCurrentTab('STREAMS')}
             onPromptSignIn={handleLogOut}
             onOpenSafetyModal={() => setSafetyModalOpen(true)}
+            onSurpriseMe={handleSurpriseMe}
+            recentGamesList={recentGames.map((r) => r.game)}
             hasActiveMusic={Boolean(currentTrack)}
           />
         )}
@@ -965,6 +1262,9 @@ export default function App() {
             onOpenAddGame={() => setAddGameOpen(true)}
             onDeleteGame={handleDeleteGame}
             onClearCustomGames={handleClearCustomGames}
+            recentGames={recentGames}
+            onSurpriseMe={handleSurpriseMe}
+            libraryVersion={libraryVersion}
           />
         )}
 
@@ -1007,6 +1307,8 @@ export default function App() {
             games={games}
             requests={requests}
             streams={activeStreams}
+            following={following}
+            followers={followers}
             onOpenAddFriend={() => {
               if (userProfile.isGuest) {
                 handleLogOut();
@@ -1019,6 +1321,8 @@ export default function App() {
             onWatchStream={setWatchingStream}
             onAcceptRequest={handleAcceptRequest}
             onDeclineRequest={handleDeclineRequest}
+            onFollowUser={handleFollowUser}
+            onUnfollowUser={handleUnfollowUser}
             isGuest={userProfile.isGuest}
             onPromptSignIn={handleLogOut}
           />
@@ -1043,10 +1347,13 @@ export default function App() {
           userProfile={userProfile}
           friends={friends}
           requests={requests}
+          following={following}
           onSendRequest={handleSendRequest}
           onAcceptRequest={handleAcceptRequest}
           onDeclineRequest={handleDeclineRequest}
           onRemoveFriend={handleRemoveFriend}
+          onFollowUser={handleFollowUser}
+          onUnfollowUser={handleUnfollowUser}
           onClose={() => setFriendBrowserOpen(false)}
         />
       )}
@@ -1055,15 +1362,21 @@ export default function App() {
       {settingsOpen && (
         <SettingsModal
           userProfile={userProfile}
+          savedProgressCount={Object.keys(savedProgressMap).length}
           onUpdateProfile={async (updated) => {
-            if (!updated.isGuest && updated.gamerpic !== userProfile.gamerpic) {
-              const res = await updateUserProfileAsync(userProfile.gamertag, { gamerpic: updated.gamerpic });
+            // Defensively enforce locked gamertags for both guests and registered users
+            const safeUpdated: UserProfile = {
+              ...updated,
+              gamertag: userProfile.gamertag,
+            };
+            if (!safeUpdated.isGuest && safeUpdated.gamerpic !== userProfile.gamerpic) {
+              const res = await updateUserProfileAsync(userProfile.gamertag, { gamerpic: safeUpdated.gamerpic });
               if (!res.success) {
                 throw new Error(res.error || 'Failed to save custom profile picture.');
               }
               const synced: UserProfile = {
-                ...updated,
-                gamerpic: res.gamerpic || updated.gamerpic,
+                ...safeUpdated,
+                gamerpic: res.gamerpic || safeUpdated.gamerpic,
               };
               setUserProfile(synced);
               if (synced.rememberMe || getSavedSession()?.gamertag?.toLowerCase() === synced.gamertag.toLowerCase()) {
@@ -1071,9 +1384,9 @@ export default function App() {
               }
               return;
             }
-            setUserProfile(updated);
-            if (updated.rememberMe || getSavedSession()?.gamertag?.toLowerCase() === updated.gamertag.toLowerCase()) {
-              saveSession(updated);
+            setUserProfile(safeUpdated);
+            if (safeUpdated.rememberMe || getSavedSession()?.gamertag?.toLowerCase() === safeUpdated.gamertag.toLowerCase()) {
+              saveSession(safeUpdated);
             }
           }}
           isMuted={isMuted}
@@ -1088,6 +1401,8 @@ export default function App() {
           onResetData={handleResetData}
           onDeleteAccount={handleDeleteAccount}
           onOpenSafetyModal={() => setSafetyModalOpen(true)}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -1119,9 +1434,17 @@ export default function App() {
       {activeGame && (
         <GameRunnerModal
           game={activeGame}
+          userProfile={userProfile}
+          onProgressSaved={(record) => {
+            setSavedProgressMap((prev) => ({ ...prev, [record.gameId]: record }));
+          }}
           onClose={() => setActiveGame(null)}
           onTriggerStealth={() => setStealthActive(true)}
           onStartStream={(game) => handleOpenStartStream(game)}
+          currentTrack={currentTrack}
+          isMusicPlaying={isMusicPlaying}
+          onToggleMusicPlay={handleToggleMusicPlay}
+          onMusicNext={handleMusicNext}
         />
       )}
 
@@ -1329,6 +1652,23 @@ export default function App() {
         isOpen={downloadLiteOpen}
         onClose={() => setDownloadLiteOpen(false)}
         allGames={allExportableGames}
+        likedTracks={likedTracks}
+      />
+
+      <QuickSearchModal
+        isOpen={quickSearchOpen}
+        onClose={() => setQuickSearchOpen(false)}
+        allGames={allExportableGames}
+        recentGames={recentGames}
+        likedTracks={likedTracks}
+        musicQueue={musicQueue}
+        onPlayGame={handlePlayGame}
+        onPlayTrack={(track) => handlePlayMusicTrack(track)}
+        onNavigateTab={setCurrentTab}
+        onSurpriseMe={handleSurpriseMe}
+        onOpenDownloadLite={() => setDownloadLiteOpen(true)}
+        onOpenTabCloak={() => setTabCloakOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       {/* Persistent Background Music Engine & Bottom Bar */}
@@ -1362,6 +1702,9 @@ export default function App() {
           isMuted={musicMuted}
           isLiked={likedTracks.some((t) => t.id === currentTrack.id)}
           queueCount={musicQueue.length}
+          queue={musicQueue}
+          queueIndex={musicQueueIndex}
+          sleepTimerRemainingSec={sleepTimerRemainingSec}
           errorMessage={musicError}
           onTogglePlay={handleToggleMusicPlay}
           onPrev={handleMusicPrev}
@@ -1383,6 +1726,11 @@ export default function App() {
             setMusicInitialSection('queue');
             setCurrentTab('MUSIC');
           }}
+          onSetSleepTimer={handleSetSleepTimer}
+          onJumpToQueueIndex={handleJumpToQueueIndex}
+          onMoveQueueItem={handleMoveQueueItem}
+          onRemoveQueueItem={handleRemoveFromMusicQueue}
+          onClearQueue={handleClearMusicQueue}
           onDismissError={() => setMusicError(null)}
         />
       )}

@@ -12,10 +12,11 @@ import {
   limit,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { Friend, FriendRequest, NetworkUser, RegisteredAccount, UserProfile } from '../types';
+import { FollowRelation, Friend, FriendRequest, NetworkUser, RegisteredAccount, UserProfile } from '../types';
 import { MISSING_TEXTURE_DATA_URL } from '../utils/assets';
 import { atlasStorage, safeLocalStorage } from './storageService';
 import { compressImageToDataUrl } from '../utils/imageCompressor';
+import { deleteAccountProgressAndLibrary } from './progressService';
 
 // Storage keys for caching and offline fallback
 const STORAGE_ACCOUNTS_KEY = 'atlas_registered_accounts';
@@ -438,6 +439,30 @@ export const deleteAccountAsync = async (
       // ignore stream delete errors
     }
 
+    // Clean up follows relationships (both directions)
+    try {
+      const followsCol = collection(db, 'follows');
+      const qFollowing = query(followsCol, where('follower', '==', cleanLower));
+      const snapFollowing = await getDocs(qFollowing).catch(() => null);
+      if (snapFollowing) {
+        for (const d of snapFollowing.docs) {
+          await deleteDoc(d.ref).catch(() => null);
+        }
+      }
+      const qFollowers = query(followsCol, where('target', '==', cleanLower));
+      const snapFollowers = await getDocs(qFollowers).catch(() => null);
+      if (snapFollowers) {
+        for (const d of snapFollowers.docs) {
+          await deleteDoc(d.ref).catch(() => null);
+        }
+      }
+    } catch {
+      // ignore follow cleanup errors
+    }
+
+    // Clean up saved game progress & synced library
+    await deleteAccountProgressAndLibrary(cleanLower).catch(() => null);
+
     try {
       if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
         const local = getRegisteredAccounts().filter((a) => a.username.toLowerCase() !== cleanLower);
@@ -487,6 +512,13 @@ export const deleteAllAccountsAsync = async (): Promise<{ success: boolean; coun
     const reqSnap = await getDocs(collection(db, 'friendRequests')).catch(() => null);
     if (reqSnap) {
       for (const d of reqSnap.docs) {
+        await deleteDoc(d.ref).catch(() => null);
+      }
+    }
+
+    const followsSnap = await getDocs(collection(db, 'follows')).catch(() => null);
+    if (followsSnap) {
+      for (const d of followsSnap.docs) {
         await deleteDoc(d.ref).catch(() => null);
       }
     }
@@ -1110,3 +1142,198 @@ export const unfriendUsers = (userA: string, userB: string) => {
   const updatedB = friendsOfB.filter((f) => f.username.toLowerCase() !== cleanA);
   saveFriendsForUser(cleanB, updatedB);
 };
+
+// --- Follow System (One-Way Relationships in Firestore) ---
+
+export const followUserAsync = async (
+  currentUser: UserProfile,
+  targetUser: { username: string; avatarPic?: string }
+): Promise<FollowRelation | null> => {
+  if (!currentUser || currentUser.isGuest) return null;
+  const followerLower = currentUser.gamertag.trim().toLowerCase();
+  const targetLower = targetUser.username.trim().toLowerCase();
+  if (!followerLower || !targetLower || followerLower === targetLower) return null;
+
+  const followId = `${followerLower}_${targetLower}`;
+  const nowIso = new Date().toISOString();
+
+  const optFollowerPic = currentUser.gamerpic?.startsWith('data:image')
+    ? await compressImageToDataUrl(currentUser.gamerpic, 128, 128, 0.8)
+    : sanitizeAvatarUrl(currentUser.gamerpic);
+  const optTargetPic = targetUser.avatarPic?.startsWith('data:image')
+    ? await compressImageToDataUrl(targetUser.avatarPic, 128, 128, 0.8)
+    : sanitizeAvatarUrl(targetUser.avatarPic);
+
+  const relation: FollowRelation = {
+    id: followId,
+    follower: followerLower,
+    followerDisplay: currentUser.gamertag.trim().slice(0, 32),
+    followerPic: optFollowerPic,
+    target: targetLower,
+    targetDisplay: targetUser.username.trim().slice(0, 32),
+    targetPic: optTargetPic,
+    createdAt: nowIso,
+  };
+
+  await setDoc(doc(db, 'follows', followId), relation);
+  return relation;
+};
+
+export const unfollowUserAsync = async (
+  followerUsername: string,
+  targetUsername: string
+): Promise<void> => {
+  const followerLower = followerUsername.trim().toLowerCase();
+  const targetLower = targetUsername.trim().toLowerCase();
+  if (!followerLower || !targetLower) return;
+  await deleteDoc(doc(db, 'follows', `${followerLower}_${targetLower}`)).catch(() => null);
+};
+
+export const subscribeToFollowing = (
+  username: string,
+  onUpdate: (following: FollowRelation[]) => void
+): (() => void) => {
+  const cleanLower = username.trim().toLowerCase();
+  if (!cleanLower) return () => {};
+
+  const qFollows = query(collection(db, 'follows'), where('follower', '==', cleanLower), limit(200));
+  const qAccounts = query(collection(db, 'accounts'), limit(200));
+
+  let rawList: FollowRelation[] = [];
+  const liveAccounts = new Map<string, RegisteredAccount>();
+
+  const emit = () => {
+    const enriched = rawList.map((item) => {
+      const acc = liveAccounts.get(item.target);
+      const presence = deriveUserPresence(acc);
+      return {
+        ...item,
+        targetDisplay: acc?.username || item.targetDisplay || item.target,
+        targetPic: acc && !isDefaultOrLegacyAvatar(acc.gamerpic) ? acc.gamerpic : sanitizeAvatarUrl(item.targetPic),
+        status: presence.status,
+        currentGame: presence.currentGame,
+      };
+    });
+    onUpdate(enriched);
+  };
+
+  const unsubFollows = onSnapshot(
+    qFollows,
+    (snap) => {
+      rawList = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d.follower && d.target) {
+          rawList.push({
+            id: docSnap.id,
+            follower: String(d.follower),
+            followerDisplay: String(d.followerDisplay || d.follower),
+            followerPic: d.followerPic,
+            target: String(d.target),
+            targetDisplay: String(d.targetDisplay || d.target),
+            targetPic: d.targetPic,
+            createdAt: String(d.createdAt || new Date().toISOString()),
+          });
+        }
+      });
+      emit();
+    },
+    (err) => {
+      console.warn('subscribeToFollowing listener error:', err);
+      onUpdate([]);
+    }
+  );
+
+  const unsubAccounts = onSnapshot(
+    qAccounts,
+    (snap) => {
+      liveAccounts.clear();
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as RegisteredAccount;
+        if (data?.username) liveAccounts.set(data.username.toLowerCase(), data);
+      });
+      emit();
+    },
+    () => null
+  );
+
+  return () => {
+    unsubFollows();
+    unsubAccounts();
+  };
+};
+
+export const subscribeToFollowers = (
+  username: string,
+  onUpdate: (followers: FollowRelation[]) => void
+): (() => void) => {
+  const cleanLower = username.trim().toLowerCase();
+  if (!cleanLower) return () => {};
+
+  const qFollows = query(collection(db, 'follows'), where('target', '==', cleanLower), limit(200));
+  const qAccounts = query(collection(db, 'accounts'), limit(200));
+
+  let rawList: FollowRelation[] = [];
+  const liveAccounts = new Map<string, RegisteredAccount>();
+
+  const emit = () => {
+    const enriched = rawList.map((item) => {
+      const acc = liveAccounts.get(item.follower);
+      const presence = deriveUserPresence(acc);
+      return {
+        ...item,
+        followerDisplay: acc?.username || item.followerDisplay || item.follower,
+        followerPic: acc && !isDefaultOrLegacyAvatar(acc.gamerpic) ? acc.gamerpic : sanitizeAvatarUrl(item.followerPic),
+        status: presence.status,
+        currentGame: presence.currentGame,
+      };
+    });
+    onUpdate(enriched);
+  };
+
+  const unsubFollows = onSnapshot(
+    qFollows,
+    (snap) => {
+      rawList = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (d.follower && d.target) {
+          rawList.push({
+            id: docSnap.id,
+            follower: String(d.follower),
+            followerDisplay: String(d.followerDisplay || d.follower),
+            followerPic: d.followerPic,
+            target: String(d.target),
+            targetDisplay: String(d.targetDisplay || d.target),
+            targetPic: d.targetPic,
+            createdAt: String(d.createdAt || new Date().toISOString()),
+          });
+        }
+      });
+      emit();
+    },
+    (err) => {
+      console.warn('subscribeToFollowers listener error:', err);
+      onUpdate([]);
+    }
+  );
+
+  const unsubAccounts = onSnapshot(
+    qAccounts,
+    (snap) => {
+      liveAccounts.clear();
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as RegisteredAccount;
+        if (data?.username) liveAccounts.set(data.username.toLowerCase(), data);
+      });
+      emit();
+    },
+    () => null
+  );
+
+  return () => {
+    unsubFollows();
+    unsubAccounts();
+  };
+};
+

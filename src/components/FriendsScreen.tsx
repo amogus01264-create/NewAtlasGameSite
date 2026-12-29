@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Friend, CustomGame, FriendRequest, LiveStream } from '../types';
-import { UserPlus, UserX, Play, Users, Search, Lock, Check, AlertTriangle, X, Radio } from 'lucide-react';
+import { FollowRelation, Friend, CustomGame, FriendRequest, LiveStream } from '../types';
+import { UserPlus, UserX, Play, Users, Search, Lock, Check, AlertTriangle, X, Radio, Heart, UserCheck } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { MISSING_TEXTURE_DATA_URL } from '../utils/assets';
 
@@ -9,12 +9,16 @@ interface FriendsScreenProps {
   games: CustomGame[];
   requests?: FriendRequest[];
   streams?: LiveStream[];
+  following?: FollowRelation[];
+  followers?: FollowRelation[];
   onOpenAddFriend: () => void;
   onRemoveFriend: (id: string) => void;
   onPlayGame: (game: CustomGame) => void;
   onWatchStream?: (stream: LiveStream) => void;
   onAcceptRequest?: (request: FriendRequest) => void;
   onDeclineRequest?: (requestId: string) => void;
+  onFollowUser?: (target: { username: string; avatarPic?: string }) => void;
+  onUnfollowUser?: (targetUsername: string) => void;
   isGuest?: boolean;
   onPromptSignIn?: () => void;
 }
@@ -24,20 +28,31 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
   games,
   requests = [],
   streams = [],
+  following = [],
+  followers = [],
   onOpenAddFriend,
   onRemoveFriend,
   onPlayGame,
   onWatchStream,
   onAcceptRequest,
   onDeclineRequest,
+  onFollowUser,
+  onUnfollowUser,
   isGuest,
   onPromptSignIn,
 }) => {
-  const [filter, setFilter] = useState<'all' | 'online' | 'playing' | 'requests'>('all');
+  const [filter, setFilter] = useState<'all' | 'online' | 'playing' | 'requests' | 'following' | 'followers'>('all');
   const [search, setSearch] = useState('');
   const [friendToUnfriend, setFriendToUnfriend] = useState<Friend | null>(null);
 
   const incomingRequests = requests.filter((r) => r.status === 'pending');
+  const followingSet = new Set(following.map((f) => f.target.toLowerCase()));
+  const filteredFollowing = following.filter((f) =>
+    (f.targetDisplay || f.target).toLowerCase().includes(search.toLowerCase())
+  );
+  const filteredFollowers = followers.filter((f) =>
+    (f.followerDisplay || f.follower).toLowerCase().includes(search.toLowerCase())
+  );
 
   const filtered = friends.filter((f) => {
     const matchesSearch = f.username.toLowerCase().includes(search.toLowerCase());
@@ -57,7 +72,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
   };
 
   return (
-    <div className="relative z-10 w-full px-6 sm:px-8 py-4 select-none max-w-5xl mx-auto">
+    <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-4 select-none max-w-5xl mx-auto">
       {/* Guest Lock Notice */}
       {isGuest && (
         <div className="mb-6 p-4 rounded-2xl bg-amber-950/30 border border-amber-600/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -91,8 +106,33 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
             <span>Friends Network</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-400">
-            Browse registered players, send requests, and join unblocked gaming sessions.
+            Browse registered players, follow people, send requests, and join unblocked gaming sessions.
           </p>
+          {!isGuest && (
+            <div className="flex items-center gap-3 mt-2 text-xs text-slate-300">
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playSelect();
+                  setFilter('following');
+                }}
+                className="hover:text-pink-300 transition-colors cursor-pointer"
+              >
+                <strong className="text-white">{following.length}</strong> Following
+              </button>
+              <span className="text-slate-600">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playSelect();
+                  setFilter('followers');
+                }}
+                className="hover:text-purple-300 transition-colors cursor-pointer"
+              >
+                <strong className="text-white">{followers.length}</strong> Followers
+              </button>
+            </div>
+          )}
         </div>
 
         {isGuest ? (
@@ -157,11 +197,13 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2 bg-[#171126] p-1 rounded-xl border border-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#171126] p-1 rounded-xl border border-slate-800">
           {[
-            { key: 'all', label: `All Friends (${friends.length})` },
+            { key: 'all', label: `Friends (${friends.length})` },
             { key: 'online', label: `Online (${friends.filter((f) => f.status !== 'offline').length})` },
             { key: 'playing', label: `In Game (${friends.filter((f) => f.status === 'playing').length})` },
+            { key: 'following', label: `Following (${following.length})` },
+            { key: 'followers', label: `Followers (${followers.length})` },
             { key: 'requests', label: `Requests (${incomingRequests.length})` },
           ].map((tab) => (
             <button
@@ -182,8 +224,179 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
         </div>
       </div>
 
-      {/* Main Content: Pending Requests Tab OR Friends List */}
-      {filter === 'requests' ? (
+      {/* Main Content: Following / Followers / Requests OR Friends List */}
+      {filter === 'following' ? (
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <Heart className="w-4 h-4 text-pink-400" />
+            <span>Following ({filteredFollowing.length})</span>
+          </h2>
+          {filteredFollowing.length === 0 ? (
+            <div className="text-center py-12 bg-[#131924]/60 rounded-xl border border-slate-800 text-xs text-slate-400">
+              {following.length === 0
+                ? 'You are not following anyone yet. Open the Friend Browser to follow players!'
+                : 'No followed players match your search.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {filteredFollowing.map((rel) => {
+                const name = rel.targetDisplay || rel.target;
+                const activeStream = streams.find((s) => s.streamer.toLowerCase() === name.toLowerCase());
+                return (
+                  <div
+                    key={rel.id}
+                    className="p-4 bg-[#181228] rounded-xl border border-slate-800/80 shadow-md flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-black border border-slate-700 relative shrink-0">
+                        <img
+                          src={rel.targetPic || MISSING_TEXTURE_DATA_URL}
+                          alt={name}
+                          onError={(e) => {
+                            e.currentTarget.src = MISSING_TEXTURE_DATA_URL;
+                          }}
+                          className="w-full h-full object-cover"
+                        />
+                        <div
+                          className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#181228] ${
+                            rel.status === 'playing'
+                              ? 'bg-purple-500'
+                              : rel.status === 'online'
+                                ? 'bg-emerald-400'
+                                : 'bg-slate-500'
+                          }`}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-white truncate">{name}</h3>
+                        <div className="text-xs text-slate-400 truncate">
+                          {rel.status === 'playing' ? (
+                            <span className="text-purple-300">Playing {rel.currentGame}</span>
+                          ) : rel.status === 'online' ? (
+                            <span className="text-emerald-400">Online</span>
+                          ) : (
+                            <span>Offline</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {activeStream && onWatchStream && (
+                        <button
+                          onClick={() => {
+                            sounds.playLaunch();
+                            onWatchStream(activeStream);
+                          }}
+                          className="p-2 rounded-lg bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                          title={`Watch ${name}'s stream`}
+                        >
+                          <Radio className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {onUnfollowUser && (
+                        <button
+                          onClick={() => {
+                            sounds.playBack();
+                            onUnfollowUser(name);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-pink-950/40 hover:bg-red-950 border border-pink-500/35 hover:border-red-700/60 text-pink-200 hover:text-red-300 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Following</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : filter === 'followers' ? (
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <Users className="w-4 h-4 text-purple-300" />
+            <span>Followers ({filteredFollowers.length})</span>
+          </h2>
+          {filteredFollowers.length === 0 ? (
+            <div className="text-center py-12 bg-[#131924]/60 rounded-xl border border-slate-800 text-xs text-slate-400">
+              {followers.length === 0
+                ? 'No followers yet.'
+                : 'No followers match your search.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {filteredFollowers.map((rel) => {
+                const name = rel.followerDisplay || rel.follower;
+                const alreadyFollowing = followingSet.has(rel.follower.toLowerCase());
+                return (
+                  <div
+                    key={rel.id}
+                    className="p-4 bg-[#181228] rounded-xl border border-slate-800/80 shadow-md flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-black border border-slate-700 relative shrink-0">
+                        <img
+                          src={rel.followerPic || MISSING_TEXTURE_DATA_URL}
+                          alt={name}
+                          onError={(e) => {
+                            e.currentTarget.src = MISSING_TEXTURE_DATA_URL;
+                          }}
+                          className="w-full h-full object-cover"
+                        />
+                        <div
+                          className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#181228] ${
+                            rel.status === 'playing'
+                              ? 'bg-purple-500'
+                              : rel.status === 'online'
+                                ? 'bg-emerald-400'
+                                : 'bg-slate-500'
+                          }`}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-white truncate">{name}</h3>
+                        <div className="text-xs text-slate-400 truncate">
+                          {rel.status === 'playing' ? (
+                            <span className="text-purple-300">Playing {rel.currentGame}</span>
+                          ) : rel.status === 'online' ? (
+                            <span className="text-emerald-400">Online</span>
+                          ) : (
+                            <span>Follows you</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {!isGuest && (onFollowUser || onUnfollowUser) && (
+                      <button
+                        onClick={() => {
+                          if (alreadyFollowing && onUnfollowUser) {
+                            sounds.playBack();
+                            onUnfollowUser(name);
+                          } else if (!alreadyFollowing && onFollowUser) {
+                            sounds.playSelect();
+                            onFollowUser({ username: name, avatarPic: rel.followerPic });
+                          }
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer shrink-0 flex items-center gap-1 ${
+                          alreadyFollowing
+                            ? 'bg-pink-950/40 hover:bg-red-950 border-pink-500/35 text-pink-200 hover:text-red-300'
+                            : 'bg-[#8b5cf6] hover:bg-violet-500 border-purple-400 text-white'
+                        }`}
+                      >
+                        {alreadyFollowing ? <UserCheck className="w-3.5 h-3.5" /> : <Heart className="w-3.5 h-3.5" />}
+                        <span>{alreadyFollowing ? 'Following' : 'Follow Back'}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : filter === 'requests' ? (
         <div className="space-y-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">
             Pending Incoming Requests

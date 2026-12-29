@@ -211,6 +211,21 @@ async function startServer() {
     }
   });
 
+  // API: Lightweight CORS-enabled reachability probe used by exported amethyst-lite.html
+  // Exported files only show a Sign In prompt when this endpoint confirms the main site is reachable.
+  app.options('/api/lite/ping', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.status(204).end();
+  });
+
+  app.get('/api/lite/ping', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, sync: true, service: 'amethyst' });
+  });
+
   // API: Test whether a URL has X-Frame-Options or frame-ancestors CSP
   app.get('/api/check-frameable', async (req, res) => {
     const targetUrl = req.query.url as string;
@@ -2780,32 +2795,42 @@ async function startServer() {
     }
   }
 
+  type ResolvedMusicStreamResult = {
+    playbackType: 'audio' | 'youtube' | 'preview';
+    playbackId?: string;
+    streamUrl?: string;
+    durationSec?: number;
+  };
+
   const musicResolveStreamCache = new Map<
     string,
     { at: number; payload: { playbackType: 'audio' | 'youtube'; playbackId?: string; streamUrl?: string; durationSec?: number } }
   >();
 
-  app.get('/api/music/resolve-stream', async (req, res) => {
-    const title = typeof req.query.title === 'string' ? req.query.title.trim() : '';
-    const rawArtist = typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
-    const artist = cleanArtistForSearch(rawArtist);
-    const expectedDurationSec = Math.max(0, Math.round(Number(req.query.duration) || 0));
-    const excludeRaw = typeof req.query.excludeIds === 'string' ? req.query.excludeIds : '';
-    const excludeList = excludeRaw
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+  async function resolveMusicStreamCore(opts: {
+    title: string;
+    artist?: string;
+    expectedDurationSec?: number;
+    excludeList?: string[];
+    skipYt?: boolean;
+  }): Promise<ResolvedMusicStreamResult> {
+    const title = String(opts.title || '').trim();
+    const artist = cleanArtistForSearch(String(opts.artist || '').trim());
+    const expectedDurationSec = Math.max(0, Math.round(Number(opts.expectedDurationSec) || 0));
+    const excludeList = Array.isArray(opts.excludeList)
+      ? opts.excludeList.map((s) => String(s).trim()).filter(Boolean)
+      : [];
     const excludeSet = new Set(excludeList);
-    const skipYt = req.query.skipYoutube === '1';
+    const skipYt = Boolean(opts.skipYt);
 
     if (!title) {
-      return res.status(400).json({ error: 'Missing track title.' });
+      return { playbackType: 'preview' };
     }
 
     const cacheKey = `${title.toLowerCase()}|${artist.toLowerCase()}|${expectedDurationSec}|${excludeList.slice().sort().join(',')}|${skipYt ? '1' : '0'}`;
     const cached = musicResolveStreamCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 1800_000) {
-      return res.json(cached.payload);
+      return cached.payload;
     }
 
     const saveCache = (payload: { playbackType: 'audio' | 'youtube'; playbackId?: string; streamUrl?: string; durationSec?: number }) => {
@@ -2860,13 +2885,11 @@ async function startServer() {
         const bestEmbeddableIdx = embedChecks.findIndex((ok) => ok);
         if (bestEmbeddableIdx >= 0) {
           const chosen = topCandidates[bestEmbeddableIdx].track;
-          return res.json(
-            saveCache({
-              playbackType: 'youtube',
-              playbackId: chosen.playbackId,
-              durationSec: chosen.durationSec,
-            })
-          );
+          return saveCache({
+            playbackType: 'youtube',
+            playbackId: chosen.playbackId,
+            durationSec: chosen.durationSec,
+          });
         }
       }
 
@@ -2881,19 +2904,41 @@ async function startServer() {
         .sort((a, b) => b.score - a.score);
 
       if (rankedAudius.length > 0 && rankedAudius[0].track.streamUrl) {
-        return res.json(
-          saveCache({
-            playbackType: 'audio',
-            streamUrl: rankedAudius[0].track.streamUrl,
-            durationSec: rankedAudius[0].track.durationSec,
-          })
-        );
+        return saveCache({
+          playbackType: 'audio',
+          streamUrl: rankedAudius[0].track.streamUrl,
+          durationSec: rankedAudius[0].track.durationSec,
+        });
       }
 
-      return res.json({ playbackType: 'preview' });
+      return { playbackType: 'preview' };
     } catch {
-      return res.json({ playbackType: 'preview' });
+      return { playbackType: 'preview' };
     }
+  }
+
+  app.get('/api/music/resolve-stream', async (req, res) => {
+    const title = typeof req.query.title === 'string' ? req.query.title.trim() : '';
+    if (!title) {
+      return res.status(400).json({ error: 'Missing track title.' });
+    }
+    const rawArtist = typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
+    const expectedDurationSec = Math.max(0, Math.round(Number(req.query.duration) || 0));
+    const excludeRaw = typeof req.query.excludeIds === 'string' ? req.query.excludeIds : '';
+    const excludeList = excludeRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const skipYt = req.query.skipYoutube === '1';
+
+    const result = await resolveMusicStreamCore({
+      title,
+      artist: rawArtist,
+      expectedDurationSec,
+      excludeList,
+      skipYt,
+    });
+    return res.json(result);
   });
 
   app.get('/api/music/resolve', async (req, res) => {
@@ -4045,6 +4090,67 @@ async function startServer() {
     launchUrl?: string;
   }
 
+  interface ExportTrackInput {
+    id?: string;
+    title?: string;
+    artist?: string;
+    artwork?: string;
+    durationSec?: number;
+    source?: string;
+    sourceName?: string;
+    sourceUrl?: string;
+    playbackType?: string;
+    playbackId?: string;
+    streamUrl?: string;
+    previewUrl?: string;
+  }
+
+  interface ExportedTrackRecord {
+    id: string;
+    title: string;
+    artist: string;
+    artwork: string;
+    durationSec: number;
+    sourceName: string;
+    playbackType: 'youtube' | 'audio' | 'soundcloud';
+    playbackId?: string;
+    streamUrl?: string;
+    trackUrl?: string;
+    isPreview?: boolean;
+  }
+
+  function sanitizeYouTubeIdLite(raw?: string): string {
+    const val = String(raw || '').trim();
+    return /^[a-zA-Z0-9_-]{6,15}$/.test(val) ? val : '';
+  }
+
+  function sanitizeSoundCloudUrlLite(raw?: string): string {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    try {
+      const parsed = new URL(val);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === 'soundcloud.com' ||
+        host === 'www.soundcloud.com' ||
+        host === 'm.soundcloud.com' ||
+        host === 'on.soundcloud.com'
+      ) {
+        parsed.protocol = 'https:';
+        return parsed.toString();
+      }
+    } catch {}
+    return '';
+  }
+
+  function sanitizeTrackArtworkLite(raw?: string): string {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    if (val.startsWith('data:image/') && val.length < 120_000) return val;
+    return sanitizeHttpUrlLite(val);
+  }
+
   function escapeHtmlAttrLite(value: string): string {
     return String(value || '')
       .replace(/&/g, '&amp;')
@@ -4081,18 +4187,225 @@ async function startServer() {
     return null;
   }
 
-  function isLikelyStandaloneHtml(html: string): boolean {
-    // Strip comments and scripts so we check actual external asset tags
-    const stripped = html
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (tag) => {
-        const open = tag.match(/^<script\b[^>]*>/i)?.[0] || '';
-        return /\bsrc\s*=/i.test(open) ? open : '';
-      });
-    const relRefs = stripped.match(/(?:src|href)\s*=\s*["'](?!https?:|data:|blob:|#|\/\/|javascript:|mailto:)([^"']+)["']/gi) || [];
-    const realAssetRefs = relRefs.filter((m) => /\.(?:js|mjs|css|wasm|data|unityweb|pck|swf|json|bin)(?:[?#]|["'])/i.test(m));
-    return realAssetRefs.length === 0;
+  function stripTrackersFromGameHtml(html: string): string {
+    return html
+      .replace(
+        /<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:googletagmanager\.com|googlesyndication\.com|google-analytics\.com|doubleclick\.net|clarity\.ms|cloudflareinsights\.com)[^"']*["'][^>]*>\s*<\/script>/gi,
+        ''
+      )
+      .replace(
+        /<script\b[^>]*>[^<]*(?:gtag\(|dataLayer\s*=|adsbygoogle|clarity\()[\s\S]*?<\/script>/gi,
+        ''
+      );
   }
+
+  function isStrictlyStandaloneHtml(rawHtml: string): boolean {
+    if (!rawHtml || rawHtml.length < 1500) return false;
+    // Strip harmless ad/analytics trackers first, then comments
+    const h = stripTrackersFromGameHtml(rawHtml).replace(/<!--[\s\S]*?-->/g, '');
+
+    // Reject redirect stubs / meta-refresh launchers
+    if (/<meta[^>]+http-equiv\s*=\s*["']?refresh/i.test(h)) return false;
+
+    // Reject any <base href="http(s)://..."> or "//..." pointing at another site
+    if (/<base\b[^>]*href\s*=\s*["']?(?:https?:|\/\/)/i.test(h)) return false;
+
+    // Reject ANY external or relative <script src="..."> (only inline scripts or data:/blob: allowed)
+    for (const m of h.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) {
+      const s = m[1].trim();
+      if (s && !s.startsWith('data:') && !s.startsWith('blob:')) return false;
+    }
+
+    // Reject external/relative stylesheets, preloads, modulepreloads, manifests, imports
+    for (const m of h.matchAll(/<link\b([^>]*)>/gi)) {
+      const attrs = m[1];
+      const rel = (attrs.match(/\brel\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
+      const href = (attrs.match(/\bhref\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
+      if (!href || href.startsWith('data:') || href.startsWith('blob:') || href.startsWith('#')) continue;
+      if (/stylesheet|preload|modulepreload|manifest|import/i.test(rel)) return false;
+    }
+
+    // Reject references to external game-asset CDNs
+    if (
+      /(?:cdn\.jsdelivr\.net|rawcdn\.githack\.com|raw\.githubusercontent\.com|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.statically\.io|html-classic\.itch\.zone|itch\.io\/html|cdn\.glitch\.global)/i.test(
+        h
+      )
+    ) {
+      return false;
+    }
+
+    // Reject Unity/Godot/Construct/Ruffle/Emscripten multi-file runtime loaders
+    if (
+      /(?:createUnityInstance|UnityLoader|RufflePlayer|c2runtime\.js|c3runtime\.js|offlineClient\.js|shell-rom\.js|auto-rom\.js|EM_FS_|loadScript\s*\(|locateFile\s*[:(])/i.test(
+        h
+      )
+    ) {
+      return false;
+    }
+
+    // Reject dynamic script injection pointing at external/relative scripts
+    if (/createElement\s*\(\s*["']script["']\s*\)/i.test(h) && /\.src\s*=/i.test(h)) {
+      return false;
+    }
+
+    // Reject quoted binary/runtime asset paths
+    if (
+      /["'][a-zA-Z0-9_./-]+\.(?:wasm|unityweb|pck|swf|mjs|data\.gz|wasm\.br|js\.br|rom|iso|gcm)(?:[?#][^"']*)?["']/i.test(
+        h
+      )
+    ) {
+      return false;
+    }
+
+    // Reject tiny WebAssembly/Emscripten wrapper pages that pull assets via JS variables
+    if (h.length < 15000 && /(?:Module\s*=|WebAssembly\.|fetch\s*\(|XMLHttpRequest)/i.test(h)) {
+      return false;
+    }
+
+    // Reject relative/external media tags or CSS url() references (outside scripts)
+    const noScripts = h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    for (const m of noScripts.matchAll(
+      /<(?:img|audio|video|source|iframe|embed|object)\b[^>]*(?:src|data)\s*=\s*["']([^"']+)["']/gi
+    )) {
+      const s = m[1].trim();
+      if (s && !s.startsWith('data:') && !s.startsWith('blob:') && !s.startsWith('#')) return false;
+    }
+    for (const m of noScripts.matchAll(/url\(\s*["']?([^"') \t\r\n]+)["']?\s*\)/gi)) {
+      const s = m[1].trim();
+      if (s && !s.startsWith('data:') && !s.startsWith('blob:') && !s.startsWith('#')) return false;
+    }
+
+    return true;
+  }
+
+  const MAX_LITE_GAME_BYTES = 5 * 1024 * 1024;
+  const STANDALONE_SCAN_TTL_MS = 6 * 60 * 60 * 1000;
+
+  interface StandaloneScanState {
+    scanning: boolean;
+    proxyPaths: string[];
+    scanned: number;
+    total: number;
+    completedAt: number;
+    promise: Promise<void> | null;
+  }
+
+  const standaloneScanState: StandaloneScanState = {
+    scanning: false,
+    proxyPaths: [],
+    scanned: 0,
+    total: 0,
+    completedAt: 0,
+    promise: null,
+  };
+
+  function startStandaloneScanIfNeeded() {
+    const fresh =
+      standaloneScanState.completedAt > 0 &&
+      Date.now() - standaloneScanState.completedAt < STANDALONE_SCAN_TTL_MS;
+    if (fresh || standaloneScanState.scanning) return;
+
+    standaloneScanState.scanning = true;
+    standaloneScanState.scanned = 0;
+    standaloneScanState.total = 0;
+    standaloneScanState.proxyPaths = [];
+
+    standaloneScanState.promise = (async () => {
+      try {
+        const [truffledRes, gnmathRes, seleniteRes, threekh0Res] = await Promise.allSettled([
+          loadTruffledSource(false),
+          loadGnMathSource(false),
+          loadSeleniteSource(false),
+          load3kh0Source(false),
+        ]);
+        const items: UnifiedCatalogItem[] = [
+          ...(gnmathRes.status === 'fulfilled' ? gnmathRes.value.items : []),
+          ...(seleniteRes.status === 'fulfilled' ? seleniteRes.value.items : []),
+          ...(truffledRes.status === 'fulfilled' ? truffledRes.value.items : []),
+          ...(threekh0Res.status === 'fulfilled' ? threekh0Res.value.items : []),
+        ].filter((item) => Boolean(item.proxyPath));
+
+        standaloneScanState.total = items.length;
+        const found: string[] = [];
+        let cursor = 0;
+        const CONCURRENCY = 22;
+
+        await Promise.all(
+          Array.from({ length: CONCURRENCY }, async () => {
+            while (cursor < items.length) {
+              const item = items[cursor++];
+              const parsed = parseCatalogProxyPath(String(item.proxyPath || ''));
+              if (!parsed) {
+                standaloneScanState.scanned++;
+                continue;
+              }
+              const safeUrl = resolveSafeSourceUrl(parsed.source, parsed.remainder);
+              if (!safeUrl) {
+                standaloneScanState.scanned++;
+                continue;
+              }
+              const ac = new AbortController();
+              const timer = setTimeout(() => ac.abort(), 3800);
+              try {
+                const r = await fetch(safeUrl.toString(), {
+                  signal: ac.signal,
+                  redirect: 'manual',
+                  headers: {
+                    'User-Agent':
+                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+                    Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+                  },
+                });
+                if (r.ok) {
+                  const ct = guessMimeType(safeUrl.pathname, r.headers.get('content-type') || '');
+                  if (ct.toLowerCase().includes('text/html')) {
+                    const clHeader = Number(r.headers.get('content-length') || 0);
+                    if (clHeader <= MAX_LITE_GAME_BYTES) {
+                      const html = await r.text();
+                      const byteLen = Buffer.byteLength(html, 'utf8');
+                      if (
+                        byteLen > 0 &&
+                        byteLen <= MAX_LITE_GAME_BYTES &&
+                        isStrictlyStandaloneHtml(html)
+                      ) {
+                        const normalized = String(item.proxyPath).trim().toLowerCase();
+                        found.push(normalized);
+                        standaloneScanState.proxyPaths = [...found];
+                      }
+                    }
+                  }
+                }
+              } catch {
+                // Skip unreachable/timed-out items
+              } finally {
+                clearTimeout(timer);
+                standaloneScanState.scanned++;
+              }
+            }
+          })
+        );
+
+        standaloneScanState.proxyPaths = found;
+        standaloneScanState.completedAt = Date.now();
+      } catch (err: any) {
+        console.error('Standalone scan error:', err?.message || err);
+      } finally {
+        standaloneScanState.scanning = false;
+        standaloneScanState.promise = null;
+      }
+    })();
+  }
+
+  app.get('/api/export-lite/standalone-games', (_req, res) => {
+    startStandaloneScanIfNeeded();
+    return res.json({
+      proxyPaths: standaloneScanState.proxyPaths,
+      scanning: standaloneScanState.scanning,
+      scanned: standaloneScanState.scanned,
+      total: standaloneScanState.total,
+      completedAt: standaloneScanState.completedAt || null,
+    });
+  });
 
   function sanitizeHttpUrlLite(raw?: string): string {
     const val = String(raw || '').trim();
@@ -4148,23 +4461,50 @@ async function startServer() {
     return sanitizeHttpUrlLite(game.fallbackThumbnail) || sanitizeHttpUrlLite(rawThumb);
   }
 
-  function buildAmethystLiteHtml(games: ExportedGameRecord[], faviconDataUri: string): string {
-    const safeJson = JSON.stringify(games)
-      .replace(/</g, '\\u003c')
-      .replace(/>/g, '\\u003e')
-      .replace(/&/g, '\\u0026')
-      .replace(/\u2028/g, '\\u2028')
-      .replace(/\u2029/g, '\\u2029');
+  function buildAmethystLiteHtml(
+    games: ExportedGameRecord[],
+    tracks: ExportedTrackRecord[],
+    faviconDataUri: string,
+    options?: {
+      customTitle?: string;
+      customIcon?: string;
+      customIconMime?: string;
+      syncConfig?: { origin: string; projectId: string; dbId: string; apiKey: string } | null;
+    }
+  ): string {
+    const escapeJsonForScript = (val: unknown) =>
+      JSON.stringify(val)
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
 
-    const safeFavicon = escapeHtmlAttrLite(faviconDataUri);
+    const safeGamesJson = escapeJsonForScript(games);
+    const safeTracksJson = escapeJsonForScript(tracks);
+    const safeSyncConfigJson = escapeJsonForScript(options?.syncConfig || null);
+    const effectiveFavicon = options?.customIcon || faviconDataUri;
+    const safeFavicon = escapeHtmlAttrLite(effectiveFavicon);
+    const iconMime = escapeHtmlAttrLite(
+      options?.customIconMime ||
+        (effectiveFavicon.startsWith('data:image/svg+xml')
+          ? 'image/svg+xml'
+          : effectiveFavicon.endsWith('.png')
+            ? 'image/png'
+            : effectiveFavicon.endsWith('.ico')
+              ? 'image/x-icon'
+              : '')
+    );
+    const cleanTabTitle = String(options?.customTitle || 'Amethyst Lite').trim().slice(0, 60) || 'Amethyst Lite';
+    const safeTabTitle = escapeHtmlAttrLite(cleanTabTitle);
 
     return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Amethyst Lite</title>
-  ${safeFavicon ? `<link rel="icon" type="image/svg+xml" href="${safeFavicon}" />` : ''}
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>${safeTabTitle}</title>
+  ${safeFavicon ? `<link rel="icon"${iconMime ? ` type="${iconMime}"` : ''} href="${safeFavicon}" />` : ''}
   <style>
     :root {
       --bg: #0b0912;
@@ -4175,6 +4515,7 @@ async function startServer() {
       --accent-soft: #c4b5fd;
       --text: #f8fafc;
       --muted: #94a3b8;
+      --mini-h: 0px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -4191,10 +4532,12 @@ async function startServer() {
       top: 0;
       z-index: 20;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px 24px;
-      background: rgba(11, 9, 18, 0.86);
+      gap: 10px;
+      padding: max(14px, env(safe-area-inset-top)) 20px 14px;
+      background: rgba(11, 9, 18, 0.88);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid rgba(139, 92, 246, 0.24);
     }
@@ -4227,17 +4570,48 @@ async function startServer() {
       padding: 3px 8px;
       border-radius: 999px;
     }
+    .mode-tabs {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(21, 16, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .mode-tabs.show { display: inline-flex; }
+    .mode-tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 14px;
+      min-height: 34px;
+      border-radius: 9px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .mode-tab:hover { color: #fff; }
+    .mode-tab.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+    }
     main {
       max-width: 1160px;
       margin: 0 auto;
-      padding: 34px 20px 56px;
+      padding: 30px 20px calc(56px + var(--mini-h) + env(safe-area-inset-bottom));
     }
     .meta-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       flex-wrap: wrap;
     }
     .meta-row h1 {
@@ -4251,6 +4625,84 @@ async function startServer() {
       font-size: 12px;
       color: var(--muted);
     }
+    .game-filter-tabs {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .game-filter-tabs.show { display: flex; }
+    .filter-pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 13px;
+      min-height: 34px;
+      border-radius: 10px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .filter-pill:hover { color: #fff; border-color: rgba(139, 92, 246, 0.55); }
+    .filter-pill.active {
+      background: var(--accent);
+      border-color: #c4b5fd;
+      color: #fff;
+    }
+    .filter-pill.active-offline {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.6);
+      color: #a7f3d0;
+    }
+    .section-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: -10px;
+      margin-bottom: 16px;
+    }
+    .search-box {
+      position: relative;
+      margin-bottom: 14px;
+      max-width: 420px;
+    }
+    .search-box input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      font-size: 13px;
+      padding: 9px 34px 9px 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+    .search-box input::placeholder {
+      color: var(--muted);
+    }
+    .search-clear {
+      display: none;
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+    .search-clear.show { display: block; }
+    .search-clear:hover { color: #fff; }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -4264,6 +4716,8 @@ async function startServer() {
       border-radius: 16px;
       overflow: hidden;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
       text-align: left;
       color: inherit;
@@ -4335,6 +4789,110 @@ async function startServer() {
       border: 1px solid rgba(139, 92, 246, 0.4);
       color: #ddd6fe;
     }
+    .badge-preview {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fcd34d;
+    }
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .track-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .track-row:hover {
+      background: var(--surface-2);
+      border-color: rgba(139, 92, 246, 0.65);
+    }
+    .track-row.active {
+      background: rgba(139, 92, 246, 0.18);
+      border-color: var(--accent);
+      box-shadow: 0 8px 24px rgba(88, 28, 135, 0.28);
+    }
+    .track-art {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #241842, #100b1e);
+      border: 1px solid rgba(139, 92, 246, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .track-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .track-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .track-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-artist {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .track-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .track-dur {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 34px;
+      text-align: right;
+    }
+    .track-play-pill {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.2);
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      color: #ede9fe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+    .track-row.active .track-play-pill {
+      background: var(--accent);
+      border-color: #c4b5fd;
+      color: #fff;
+    }
     .empty {
       text-align: center;
       color: var(--muted);
@@ -4343,7 +4901,10 @@ async function startServer() {
     }
     .player {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: var(--mini-h);
       z-index: 50;
       display: none;
       flex-direction: column;
@@ -4354,8 +4915,8 @@ async function startServer() {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 16px;
+      gap: 10px;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
       background: rgba(18, 12, 30, 0.96);
       border-bottom: 1px solid var(--border);
     }
@@ -4366,6 +4927,7 @@ async function startServer() {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
     }
     .player-actions {
       display: flex;
@@ -4380,9 +4942,12 @@ async function startServer() {
       color: #f1f5f9;
       font-size: 12px;
       font-weight: 700;
-      padding: 7px 12px;
+      padding: 8px 13px;
+      min-height: 36px;
       border-radius: 9px;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover { background: #2c204a; border-color: var(--accent); }
@@ -4404,6 +4969,304 @@ async function startServer() {
       height: 100%;
       border: 0;
       background: #000;
+    }
+    /* Persistent Bottom Music Mini Player */
+    .mini-player {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      display: none;
+      background: rgba(15, 11, 26, 0.96);
+      backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(139, 92, 246, 0.36);
+      padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .mini-player.show { display: block; }
+    .mini-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) auto;
+      align-items: center;
+      gap: 14px;
+    }
+    .mini-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .mini-art {
+      width: 44px;
+      height: 44px;
+      border-radius: 9px;
+      overflow: hidden;
+      background: #1d1532;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .mini-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .mini-text { min-width: 0; }
+    .mini-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+    .mini-center {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .mini-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .icon-btn {
+      appearance: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      font-size: 12px;
+      font-weight: 700;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .icon-btn:hover { background: #2c204a; border-color: var(--accent); }
+    .icon-btn.play-main {
+      width: 40px;
+      height: 40px;
+      background: var(--accent);
+      border-color: #c4b5fd;
+      color: #fff;
+      font-size: 13px;
+    }
+    .icon-btn.play-main:hover { background: #7c3aed; }
+    .seek-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .time-lbl {
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 30px;
+    }
+    .time-lbl.end { text-align: right; }
+    .range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: #2c204a;
+      outline: none;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+    .range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #c4b5fd;
+      border: 2px solid var(--accent);
+      cursor: pointer;
+    }
+    .mini-vol {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 126px;
+    }
+    .hidden-host {
+      position: fixed;
+      bottom: 0;
+      right: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0.001;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    @media (max-width: 640px) {
+      header {
+        padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+        gap: 9px;
+      }
+      .brand { gap: 9px; }
+      .brand svg { width: 28px; height: 28px; }
+      .brand-title { font-size: 19px; letter-spacing: 0.15em; }
+      .brand-tag { font-size: 10px; padding: 2px 7px; }
+      main {
+        padding: 18px 12px calc(32px + var(--mini-h) + env(safe-area-inset-bottom));
+      }
+      .meta-row { margin-bottom: 14px; }
+      .meta-row h1 { font-size: 13px; }
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+      }
+      .card { border-radius: 13px; }
+      .card-body { padding: 10px 10px 11px; gap: 5px; }
+      .card-title { font-size: 13px; }
+      .card-sub { font-size: 10px; gap: 4px; flex-wrap: wrap; }
+      .badge { font-size: 9px; padding: 2px 6px; }
+      .track-row { padding: 9px 10px; gap: 10px; }
+      .track-art { width: 42px; height: 42px; }
+      .track-title { font-size: 13px; }
+      .track-artist { font-size: 11px; }
+      .track-right .badge { display: none; }
+      .player-title { font-size: 13px; }
+      .btn { padding: 8px 11px; min-height: 38px; font-size: 12px; }
+      .mini-player {
+        padding: 9px 12px max(9px, env(safe-area-inset-bottom));
+      }
+      .mini-inner {
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "meta controls"
+          "seek seek";
+        gap: 7px 10px;
+      }
+      .mini-meta { grid-area: meta; }
+      .mini-center { display: contents; }
+      .mini-controls { grid-area: controls; gap: 7px; }
+      .seek-row { grid-area: seek; }
+      .mini-vol { display: none; }
+      .mini-art { width: 38px; height: 38px; }
+      .icon-btn { width: 34px; height: 34px; }
+      .icon-btn.play-main { width: 38px; height: 38px; }
+      /* Collapse to 1 slim row when a game is open on phone */
+      body.game-open .seek-row { display: none; }
+      body.game-open .mini-inner {
+        grid-template-areas: "meta controls";
+        gap: 8px;
+      }
+    }
+    /* Sync-aware account button & sign-in modal */
+    .account-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(139, 92, 246, 0.5);
+      background: rgba(139, 92, 246, 0.16);
+      color: #ede9fe;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .account-btn.visible { display: inline-flex; }
+    .account-btn:hover { background: rgba(139, 92, 246, 0.3); }
+    .account-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #34d399;
+      flex-shrink: 0;
+    }
+    .sync-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(6, 4, 12, 0.82);
+      backdrop-filter: blur(8px);
+    }
+    .sync-modal-backdrop.open { display: flex; }
+    .sync-modal {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sync-modal h2 { font-size: 16px; font-weight: 800; color: #fff; }
+    .sync-modal p { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .sync-field {
+      width: 100%;
+      background: #0d0917;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 13px;
+      padding: 9px 12px;
+      outline: none;
+    }
+    .sync-field:focus { border-color: var(--accent); }
+    .sync-error { font-size: 12px; color: #fca5a5; min-height: 16px; }
+    .sync-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .save-drawer {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #140e24;
+      border-bottom: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .save-drawer.open { display: flex; }
+    .save-drawer input {
+      background: #0d0917;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 12px;
+      padding: 6px 10px;
+      outline: none;
+      min-width: 140px;
+      flex: 1;
+    }
+    .save-drawer input:focus { border-color: #34d399; }
+    .save-status { font-size: 11px; color: #6ee7b7; width: 100%; }
+    .card-progress {
+      font-size: 10px;
+      color: #6ee7b7;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   </style>
 </head>
@@ -4432,24 +5295,63 @@ async function startServer() {
       <span class="brand-title">Amethyst</span>
       <span class="brand-tag">Lite</span>
     </div>
+    <nav class="mode-tabs" id="modeTabs" aria-label="Library sections">
+      <button type="button" class="mode-tab" id="tabGamesBtn">Games</button>
+      <button type="button" class="mode-tab" id="tabMusicBtn">Music</button>
+    </nav>
+    <button type="button" class="account-btn" id="liteAccountBtn" aria-label="Account sync">
+      <span id="liteAccountDot" class="account-dot" style="display:none;"></span>
+      <span id="liteAccountLabel">Sign In</span>
+    </button>
   </header>
 
   <main>
-    <div class="meta-row">
-      <h1>Included Games</h1>
-      <span class="meta-count" id="gameCount"></span>
-    </div>
-    <div class="grid" id="gameGrid"></div>
-    <div class="empty" id="emptyState" style="display:none;">No games included in this file.</div>
+    <section id="gamesSection">
+      <div class="meta-row">
+        <h1>Included Games</h1>
+        <span class="meta-count" id="gameCount"></span>
+      </div>
+      <div class="game-filter-tabs" id="gameFilterTabs" aria-label="Filter games">
+        <button type="button" class="filter-pill active" id="filterAllBtn">All Games</button>
+        <button type="button" class="filter-pill" id="filterOfflineBtn">Offline Games</button>
+      </div>
+      <div class="search-box" id="gameSearchWrap">
+        <input type="text" id="gameSearchInput" placeholder="Search games..." aria-label="Search games" />
+        <button type="button" class="search-clear" id="gameSearchClear" aria-label="Clear game search">&times;</button>
+      </div>
+      <div class="grid" id="gameGrid"></div>
+      <div class="empty" id="emptyState" style="display:none;">No games included in this file.</div>
+    </section>
+
+    <section id="musicSection" style="display:none;">
+      <div class="meta-row">
+        <h1>Included Music</h1>
+        <span class="meta-count" id="trackCount"></span>
+      </div>
+      <p class="section-note">Songs stream over the internet and keep playing while you open a game.</p>
+      <div class="search-box" id="musicSearchWrap">
+        <input type="text" id="musicSearchInput" placeholder="Search songs or artists..." aria-label="Search songs" />
+        <button type="button" class="search-clear" id="musicSearchClear" aria-label="Clear song search">&times;</button>
+      </div>
+      <div class="track-list" id="trackList"></div>
+      <div class="empty" id="emptyMusic" style="display:none;">No music tracks included in this file.</div>
+    </section>
   </main>
 
   <div class="player" id="playerOverlay" aria-hidden="true">
     <div class="player-bar">
       <div class="player-title" id="playerTitle"></div>
       <div class="player-actions">
+        <button type="button" class="btn" id="liteSaveBtn" style="display:none;">Save Progress</button>
         <button type="button" class="btn" id="fullscreenBtn">Fullscreen</button>
         <button type="button" class="btn btn-primary" id="backBtn">Back to Games</button>
       </div>
+    </div>
+    <div class="save-drawer" id="liteSaveDrawer">
+      <input type="text" id="liteSaveLabel" maxlength="80" placeholder="Checkpoint (e.g. Level 5)" />
+      <input type="text" id="liteSaveNote" maxlength="1000" placeholder="Optional note or save code..." />
+      <button type="button" class="btn btn-primary" id="liteSaveSubmit">Save</button>
+      <span class="save-status" id="liteSaveStatus"></span>
     </div>
     <div class="frame-wrap" id="frameWrap">
       <iframe
@@ -4461,8 +5363,77 @@ async function startServer() {
     </div>
   </div>
 
+  <!-- Sync-only Sign In Modal (shown ONLY when normal Amethyst site is reachable) -->
+  <div class="sync-modal-backdrop" id="liteSignInModal" role="dialog" aria-modal="true" aria-labelledby="liteSyncTitle">
+    <div class="sync-modal">
+      <h2 id="liteSyncTitle">Sync with Amethyst</h2>
+      <p id="liteSyncDesc">The main Amethyst site is reachable. Sign in with your account to sync favorites, play counts, and saved game progress — or continue offline.</p>
+      <div id="liteSignedOutPane" style="display:flex;flex-direction:column;gap:8px;">
+        <input type="text" id="liteAuthUser" class="sync-field" placeholder="Amethyst username" autocomplete="username" />
+        <input type="password" id="liteAuthPass" class="sync-field" placeholder="Password" autocomplete="current-password" />
+        <div class="sync-error" id="liteAuthError"></div>
+        <div class="sync-actions">
+          <button type="button" class="btn" id="liteSkipSyncBtn">Continue Offline</button>
+          <button type="button" class="btn btn-primary" id="liteLoginBtn">Sign In &amp; Sync</button>
+        </div>
+      </div>
+      <div id="liteSignedInPane" style="display:none;flex-direction:column;gap:10px;">
+        <p id="liteSignedInText" style="color:#d8b4fe;font-weight:700;"></p>
+        <div class="sync-actions">
+          <button type="button" class="btn" id="liteCloseModalBtn">Close</button>
+          <button type="button" class="btn" id="liteRefreshSyncBtn">Sync Now</button>
+          <button type="button" class="btn btn-primary" id="liteLogoutBtn">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Persistent Mini Music Player -->
+  <div class="mini-player" id="miniPlayer" aria-label="Music Player">
+    <div class="mini-inner">
+      <div class="mini-meta">
+        <div class="mini-art" id="miniArt"></div>
+        <div class="mini-text">
+          <div class="mini-title" id="miniTitle">Select a song</div>
+          <div class="mini-sub" id="miniSub">Ready to play</div>
+        </div>
+      </div>
+      <div class="mini-center">
+        <div class="mini-controls">
+          <button type="button" class="icon-btn" id="prevTrackBtn" aria-label="Previous track">&#9664;&#9664;</button>
+          <button type="button" class="icon-btn play-main" id="playPauseBtn" aria-label="Play or pause">&#9654;</button>
+          <button type="button" class="icon-btn" id="nextTrackBtn" aria-label="Next track">&#9654;&#9654;</button>
+        </div>
+        <div class="seek-row">
+          <span class="time-lbl" id="curTime">0:00</span>
+          <input type="range" class="range" id="seekBar" min="0" max="100" value="0" step="0.5" aria-label="Seek track" />
+          <span class="time-lbl end" id="durTime">0:00</span>
+        </div>
+      </div>
+      <div class="mini-vol">
+        <button type="button" class="icon-btn" id="muteBtn" aria-label="Toggle mute">VOL</button>
+        <input type="range" class="range" id="volBar" min="0" max="1" value="0.85" step="0.02" aria-label="Volume" />
+      </div>
+    </div>
+  </div>
+
+  <div class="hidden-host" aria-hidden="true">
+    <audio id="liteAudio" preload="metadata"></audio>
+    <div id="liteYtHost"></div>
+    <iframe id="liteScFrame" allow="autoplay" width="100" height="100" style="border:0;"></iframe>
+  </div>
+
   <script>
-    const GAMES = ${safeJson};
+    const GAMES = ${safeGamesJson};
+    const TRACKS = ${safeTracksJson};
+    const SYNC_CONFIG = ${safeSyncConfigJson};
+
+    const modeTabs = document.getElementById('modeTabs');
+    const tabGamesBtn = document.getElementById('tabGamesBtn');
+    const tabMusicBtn = document.getElementById('tabMusicBtn');
+    const gamesSection = document.getElementById('gamesSection');
+    const musicSection = document.getElementById('musicSection');
+
     const grid = document.getElementById('gameGrid');
     const emptyState = document.getElementById('emptyState');
     const gameCount = document.getElementById('gameCount');
@@ -4473,6 +5444,33 @@ async function startServer() {
     const backBtn = document.getElementById('backBtn');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
 
+    const trackList = document.getElementById('trackList');
+    const trackCount = document.getElementById('trackCount');
+    const emptyMusic = document.getElementById('emptyMusic');
+    const miniPlayer = document.getElementById('miniPlayer');
+    const miniArt = document.getElementById('miniArt');
+    const miniTitle = document.getElementById('miniTitle');
+    const miniSub = document.getElementById('miniSub');
+    const prevTrackBtn = document.getElementById('prevTrackBtn');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const nextTrackBtn = document.getElementById('nextTrackBtn');
+    const seekBar = document.getElementById('seekBar');
+    const curTime = document.getElementById('curTime');
+    const durTime = document.getElementById('durTime');
+    const muteBtn = document.getElementById('muteBtn');
+    const volBar = document.getElementById('volBar');
+
+    const audioEl = document.getElementById('liteAudio');
+    const scFrame = document.getElementById('liteScFrame');
+
+    const SHARD_SVG = '<svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 2L31 11L26.5 29L18 34L9.5 29L5 11L18 2Z" fill="#7c3aed" fill-opacity="0.75"/><path d="M18 2L31 11L18 17.5L5 11L18 2Z" fill="#c4b5fd" fill-opacity="0.8"/></svg>';
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '0:00';
+      const s = Math.floor(sec);
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+
     function decodeBase64Utf8(b64) {
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
@@ -4480,8 +5478,80 @@ async function startServer() {
       return new TextDecoder('utf-8').decode(bytes);
     }
 
+    function syncMiniHeight() {
+      if (miniPlayer.classList.contains('show')) {
+        const h = Math.ceil(miniPlayer.getBoundingClientRect().height || 0);
+        document.documentElement.style.setProperty('--mini-h', h + 'px');
+      } else {
+        document.documentElement.style.setProperty('--mini-h', '0px');
+      }
+    }
+    window.addEventListener('resize', syncMiniHeight);
+
+    function setActiveTab(tab) {
+      const showGames = tab === 'games';
+      gamesSection.style.display = showGames ? 'block' : 'none';
+      musicSection.style.display = showGames ? 'none' : 'block';
+      tabGamesBtn.classList.toggle('active', showGames);
+      tabMusicBtn.classList.toggle('active', !showGames);
+    }
+
+    if (GAMES.length > 0 && TRACKS.length > 0) {
+      modeTabs.classList.add('show');
+      tabGamesBtn.textContent = 'Games (' + GAMES.length + ')';
+      tabMusicBtn.textContent = 'Music (' + TRACKS.length + ')';
+      tabGamesBtn.addEventListener('click', function () { setActiveTab('games'); });
+      tabMusicBtn.addEventListener('click', function () { setActiveTab('music'); });
+      setActiveTab('games');
+    } else if (TRACKS.length > 0) {
+      setActiveTab('music');
+    } else {
+      setActiveTab('games');
+    }
+
+    // ---------- GAMES ----------
+    const gameFilterTabs = document.getElementById('gameFilterTabs');
+    const filterAllBtn = document.getElementById('filterAllBtn');
+    const filterOfflineBtn = document.getElementById('filterOfflineBtn');
+    const gameSearchWrap = document.getElementById('gameSearchWrap');
+    const gameSearchInput = document.getElementById('gameSearchInput');
+    const gameSearchClear = document.getElementById('gameSearchClear');
+    let gameFilter = 'all';
+    let gameQuery = '';
+
+    if (GAMES.length < 3 && gameSearchWrap) {
+      gameSearchWrap.style.display = 'none';
+    }
+    if (gameSearchInput && gameSearchClear) {
+      gameSearchInput.addEventListener('input', function () {
+        gameQuery = (gameSearchInput.value || '').trim().toLowerCase();
+        gameSearchClear.classList.toggle('show', gameQuery.length > 0);
+        renderGames();
+      });
+      gameSearchClear.addEventListener('click', function () {
+        gameSearchInput.value = '';
+        gameQuery = '';
+        gameSearchClear.classList.remove('show');
+        renderGames();
+      });
+    }
+
+    let currentOpenGame = null;
+
     function openGame(game) {
+      currentOpenGame = game;
       playerTitle.textContent = game.title || 'Game';
+      if (liteSaveDrawer) liteSaveDrawer.classList.remove('open');
+      if (liteSaveStatus) liteSaveStatus.textContent = '';
+      if (liteSaveBtn) {
+        liteSaveBtn.style.display = (syncAvailable && syncUser) ? 'inline-flex' : 'none';
+      }
+      if (typeof loadProgressIntoDrawer === 'function') {
+        loadProgressIntoDrawer(game);
+      }
+      if (syncAvailable && syncUser && typeof recordLiteGamePlay === 'function') {
+        recordLiteGamePlay(game);
+      }
       if (game.embeddedHtmlBase64) {
         const html = decodeBase64Utf8(game.embeddedHtmlBase64);
         frame.removeAttribute('src');
@@ -4492,15 +5562,21 @@ async function startServer() {
       } else {
         return;
       }
+      document.body.classList.add('game-open');
       overlay.classList.add('open');
       overlay.setAttribute('aria-hidden', 'false');
+      syncMiniHeight();
     }
 
     function closeGame() {
+      currentOpenGame = null;
       overlay.classList.remove('open');
       overlay.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('game-open');
+      if (liteSaveDrawer) liteSaveDrawer.classList.remove('open');
       frame.removeAttribute('srcdoc');
       frame.removeAttribute('src');
+      syncMiniHeight();
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(function () {});
       }
@@ -4521,14 +5597,55 @@ async function startServer() {
       }
     });
 
-    const embeddedCount = GAMES.filter(function (g) { return g.mode === 'embedded'; }).length;
-    gameCount.textContent = GAMES.length + (GAMES.length === 1 ? ' game' : ' games') +
-      (embeddedCount > 0 ? ' · ' + embeddedCount + ' offline-ready' : '');
+    const offlineGamesList = GAMES.filter(function (g) { return g.mode === 'embedded'; });
+    const onlineGamesCount = GAMES.length - offlineGamesList.length;
 
-    if (!GAMES.length) {
-      emptyState.style.display = 'block';
-    } else {
-      GAMES.forEach(function (game) {
+    if (offlineGamesList.length > 0 && onlineGamesCount > 0) {
+      gameFilterTabs.classList.add('show');
+      filterAllBtn.textContent = 'All Games (' + GAMES.length + ')';
+      filterOfflineBtn.textContent = 'Offline Games (' + offlineGamesList.length + ')';
+      filterAllBtn.addEventListener('click', function () {
+        gameFilter = 'all';
+        renderGames();
+      });
+      filterOfflineBtn.addEventListener('click', function () {
+        gameFilter = 'offline';
+        renderGames();
+      });
+    }
+
+    function renderGames() {
+      const baseList = gameFilter === 'offline' ? offlineGamesList : GAMES;
+      const list = gameQuery
+        ? baseList.filter(function (g) {
+            return (
+              String(g.title || '').toLowerCase().indexOf(gameQuery) !== -1 ||
+              String(g.genre || '').toLowerCase().indexOf(gameQuery) !== -1 ||
+              String(g.sourceName || '').toLowerCase().indexOf(gameQuery) !== -1
+            );
+          })
+        : baseList;
+      filterAllBtn.className = 'filter-pill' + (gameFilter === 'all' ? ' active' : '');
+      filterOfflineBtn.className = 'filter-pill' + (gameFilter === 'offline' ? ' active-offline' : '');
+
+      gameCount.textContent = list.length + (list.length === 1 ? ' game' : ' games') +
+        (gameFilter === 'offline'
+          ? ' · 100% offline-ready'
+          : (offlineGamesList.length > 0 ? ' · ' + offlineGamesList.length + ' offline-ready' : ' · requires internet'));
+
+      grid.innerHTML = '';
+      if (!list.length) {
+        emptyState.style.display = 'block';
+        emptyState.textContent = gameQuery
+          ? 'No games match your search.'
+          : gameFilter === 'offline'
+            ? 'No fully offline games included in this file.'
+            : 'No games included in this file.';
+        return;
+      }
+      emptyState.style.display = 'none';
+
+      list.forEach(function (game) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'card';
@@ -4542,7 +5659,7 @@ async function startServer() {
           img.onerror = function () { img.style.display = 'none'; };
           thumb.appendChild(img);
         } else {
-          thumb.innerHTML = '<svg class="thumb-fallback" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 2L31 11L26.5 29L18 34L9.5 29L5 11L18 2Z" fill="#7c3aed" fill-opacity="0.7"/><path d="M18 2L31 11L18 17.5L5 11L18 2Z" fill="#c4b5fd" fill-opacity="0.75"/></svg>';
+          thumb.innerHTML = SHARD_SVG;
         }
 
         const body = document.createElement('div');
@@ -4557,20 +5674,989 @@ async function startServer() {
         const genre = document.createElement('span');
         genre.textContent = game.genre || game.sourceName || 'Game';
 
+        const isOffline = game.mode === 'embedded';
         const badge = document.createElement('span');
-        badge.className = 'badge ' + (game.mode === 'embedded' ? 'badge-offline' : 'badge-web');
-        badge.textContent = game.mode === 'embedded' ? 'Offline' : 'Web';
+        badge.className = 'badge ' + (isOffline ? 'badge-offline' : 'badge-web');
+        badge.textContent = isOffline ? 'Offline' : 'Online';
 
         sub.appendChild(genre);
         sub.appendChild(badge);
         body.appendChild(title);
         body.appendChild(sub);
+        if (syncUser && progressByGameId[game.id]) {
+          const prog = progressByGameId[game.id];
+          const progLine = document.createElement('div');
+          progLine.className = 'card-progress';
+          const bits = [];
+          if (prog.progressLabel) bits.push(prog.progressLabel);
+          if (prog.playedCount > 0) bits.push('Played ' + prog.playedCount + 'x');
+          if (favoriteGameIds[game.id]) bits.push('★');
+          progLine.textContent = bits.join(' · ') || 'Saved';
+          body.appendChild(progLine);
+        } else if (syncUser && favoriteGameIds[game.id]) {
+          const favLine = document.createElement('div');
+          favLine.className = 'card-progress';
+          favLine.textContent = '★ Favorite';
+          body.appendChild(favLine);
+        }
         btn.appendChild(thumb);
         btn.appendChild(body);
         btn.addEventListener('click', function () { openGame(game); });
         grid.appendChild(btn);
       });
     }
+
+    renderGames();
+
+    // ---------- MUSIC ENGINE ----------
+    let activeIdx = -1;
+    let isPlaying = false;
+    let volume = 0.85;
+    let isMuted = false;
+    let curSec = 0;
+    let durSec = 0;
+    let isSeeking = false;
+    let switchSuppressUntil = 0;
+
+    let ytReady = false;
+    let ytLoading = null;
+    let ytPlayer = null;
+    let ytPoll = null;
+    let ytRetryTimer = null;
+
+    let scLoading = null;
+    let scWidget = null;
+    let scInitialized = false;
+    let scPendingTrack = null;
+
+    const trackRows = [];
+
+    function renderMiniArtwork(src) {
+      miniArt.innerHTML = '';
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = function () { miniArt.innerHTML = SHARD_SVG; };
+        miniArt.appendChild(img);
+      } else {
+        miniArt.innerHTML = SHARD_SVG;
+      }
+    }
+
+    function updateUiState() {
+      playPauseBtn.textContent = isPlaying ? '❚❚' : '▶';
+      muteBtn.textContent = isMuted || volume === 0 ? 'OFF' : 'VOL';
+      trackRows.forEach(function (entry, idx) {
+        const active = idx === activeIdx;
+        entry.row.classList.toggle('active', active);
+        entry.pill.textContent = active && isPlaying ? '❚❚' : '▶';
+      });
+    }
+
+    function updateProgress(c, d) {
+      curSec = Number.isFinite(c) && c > 0 ? c : 0;
+      if (Number.isFinite(d) && d > 0) durSec = d;
+      curTime.textContent = formatTime(curSec);
+      durTime.textContent = formatTime(durSec);
+      if (!isSeeking && durSec > 0) {
+        seekBar.max = String(durSec);
+        seekBar.value = String(Math.min(curSec, durSec));
+      }
+    }
+
+    function stopAllEngines() {
+      if (ytPoll) { clearInterval(ytPoll); ytPoll = null; }
+      if (ytRetryTimer) { clearTimeout(ytRetryTimer); ytRetryTimer = null; }
+      try { audioEl.pause(); } catch {}
+      try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch {}
+      try { if (scWidget && scWidget.pause) scWidget.pause(); } catch {}
+    }
+
+    function getEffectiveVolume() {
+      return isMuted ? 0 : Math.max(0, Math.min(1, volume));
+    }
+
+    function applyVolume() {
+      const eff = getEffectiveVolume();
+      try {
+        audioEl.muted = isMuted;
+        audioEl.volume = volume;
+      } catch {}
+      try {
+        if (ytPlayer && ytPlayer.setVolume) {
+          if (eff === 0) ytPlayer.mute();
+          else {
+            ytPlayer.unMute();
+            ytPlayer.setVolume(Math.round(eff * 100));
+          }
+        }
+      } catch {}
+      try {
+        if (scWidget && scWidget.setVolume) {
+          scWidget.setVolume(Math.round(eff * 100));
+        }
+      } catch {}
+    }
+
+    function ensureYouTubeApi() {
+      if (ytReady && window.YT && window.YT.Player) return Promise.resolve();
+      if (ytLoading) return ytLoading;
+      ytLoading = new Promise(function (resolve, reject) {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function () {
+          ytReady = true;
+          if (typeof prev === 'function') prev();
+          resolve();
+        };
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.async = true;
+        s.onerror = function () {
+          ytLoading = null;
+          reject(new Error('YouTube API blocked or offline'));
+        };
+        document.head.appendChild(s);
+        setTimeout(function () {
+          if (!ytReady) {
+            ytLoading = null;
+            reject(new Error('YouTube API timeout'));
+          }
+        }, 12000);
+      });
+      return ytLoading;
+    }
+
+    function startYtPoll() {
+      if (ytPoll) clearInterval(ytPoll);
+      ytPoll = setInterval(function () {
+        if (!ytPlayer || !ytPlayer.getCurrentTime) return;
+        const t = TRACKS[activeIdx];
+        if (!t || t.playbackType !== 'youtube') return;
+        try {
+          updateProgress(ytPlayer.getCurrentTime(), ytPlayer.getDuration() || t.durationSec || 0);
+        } catch {}
+      }, 500);
+    }
+
+    function scheduleYtNudge(trackIdx) {
+      if (ytRetryTimer) clearTimeout(ytRetryTimer);
+      ytRetryTimer = setTimeout(function () {
+        if (activeIdx !== trackIdx || !isPlaying || !ytPlayer || !ytPlayer.getPlayerState) return;
+        try {
+          const st = ytPlayer.getPlayerState();
+          // UNSTARTED (-1), CUED (5), or transient PAUSED (2)
+          if (st === -1 || st === 5 || st === 2) {
+            ytPlayer.playVideo();
+          }
+        } catch {}
+      }, 900);
+    }
+
+    function playYouTube(track, idx) {
+      ensureYouTubeApi().then(function () {
+        if (activeIdx !== idx) return;
+        const playerVars = {
+          autoplay: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          rel: 0,
+          playsinline: 1,
+        };
+        if (window.location.origin && window.location.origin !== 'null' && /^https?:/.test(window.location.origin)) {
+          playerVars.origin = window.location.origin;
+        }
+        if (!ytPlayer) {
+          ytPlayer = new window.YT.Player('liteYtHost', {
+            height: '1',
+            width: '1',
+            videoId: track.playbackId,
+            playerVars: playerVars,
+            events: {
+              onReady: function (e) {
+                if (activeIdx !== idx) return;
+                applyVolume();
+                try {
+                  e.target.loadVideoById(track.playbackId);
+                  e.target.playVideo();
+                } catch {}
+                startYtPoll();
+                scheduleYtNudge(idx);
+              },
+              onStateChange: function (e) {
+                const cur = TRACKS[activeIdx];
+                if (!cur || cur.playbackType !== 'youtube') return;
+                if (e.data === 1) {
+                  isPlaying = true;
+                  miniSub.textContent = cur.artist + (cur.isPreview ? ' · Preview' : '');
+                  updateUiState();
+                  startYtPoll();
+                } else if (e.data === 2) {
+                  if (Date.now() < switchSuppressUntil) {
+                    scheduleYtNudge(activeIdx);
+                    return;
+                  }
+                  isPlaying = false;
+                  updateUiState();
+                } else if (e.data === 5 || e.data === -1) {
+                  if (isPlaying) scheduleYtNudge(activeIdx);
+                } else if (e.data === 0) {
+                  playNext();
+                }
+              },
+              onError: function () {
+                if (activeIdx !== idx) return;
+                miniSub.textContent = 'Stream unavailable — skipping';
+                setTimeout(function () {
+                  if (activeIdx === idx && TRACKS.length > 1) playNext();
+                }, 1200);
+              }
+            }
+          });
+        } else {
+          applyVolume();
+          try {
+            ytPlayer.loadVideoById(track.playbackId);
+            ytPlayer.playVideo();
+          } catch {}
+          startYtPoll();
+          scheduleYtNudge(idx);
+        }
+      }).catch(function () {
+        if (activeIdx === idx) {
+          isPlaying = false;
+          miniSub.textContent = 'Needs internet to stream YouTube';
+          updateUiState();
+        }
+      });
+    }
+
+    function ensureSoundCloudApi() {
+      if (window.SC && window.SC.Widget) return Promise.resolve();
+      if (scLoading) return scLoading;
+      scLoading = new Promise(function (resolve, reject) {
+        const s = document.createElement('script');
+        s.src = 'https://w.soundcloud.com/player/api.js';
+        s.async = true;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { scLoading = null; reject(new Error('SoundCloud API unavailable')); };
+        document.head.appendChild(s);
+      });
+      return scLoading;
+    }
+
+    function playSoundCloud(track, idx) {
+      ensureSoundCloudApi().then(function () {
+        if (activeIdx !== idx) return;
+        const loadTarget = function () {
+          scWidget.load(track.trackUrl, {
+            auto_play: true,
+            show_artwork: false,
+            buying: false,
+            sharing: false,
+            download: false,
+            callback: function () {
+              if (activeIdx !== idx) return;
+              applyVolume();
+              try { scWidget.play(); } catch {}
+            }
+          });
+        };
+        if (!scInitialized) {
+          scInitialized = true;
+          scPendingTrack = track;
+          scFrame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(track.trackUrl) + '&auto_play=true';
+          scWidget = window.SC.Widget(scFrame);
+          scWidget.bind(window.SC.Widget.Events.READY, function () {
+            applyVolume();
+            if (scPendingTrack && TRACKS[activeIdx] === scPendingTrack) {
+              try { scWidget.play(); } catch {}
+            }
+          });
+          scWidget.bind(window.SC.Widget.Events.PLAY, function () {
+            const cur = TRACKS[activeIdx];
+            if (!cur || cur.playbackType !== 'soundcloud') return;
+            isPlaying = true;
+            miniSub.textContent = cur.artist;
+            updateUiState();
+          });
+          scWidget.bind(window.SC.Widget.Events.PAUSE, function () {
+            const cur = TRACKS[activeIdx];
+            if (!cur || cur.playbackType !== 'soundcloud') return;
+            if (Date.now() < switchSuppressUntil) return;
+            isPlaying = false;
+            updateUiState();
+          });
+          scWidget.bind(window.SC.Widget.Events.PLAY_PROGRESS, function (ev) {
+            const cur = TRACKS[activeIdx];
+            if (!cur || cur.playbackType !== 'soundcloud') return;
+            const posSec = (ev && ev.currentPosition ? ev.currentPosition : 0) / 1000;
+            updateProgress(posSec, durSec || cur.durationSec || 0);
+          });
+          scWidget.bind(window.SC.Widget.Events.FINISH, function () {
+            playNext();
+          });
+        } else {
+          scPendingTrack = track;
+          loadTarget();
+        }
+      }).catch(function () {
+        if (activeIdx === idx) {
+          isPlaying = false;
+          miniSub.textContent = 'Needs internet to stream SoundCloud';
+          updateUiState();
+        }
+      });
+    }
+
+    audioEl.addEventListener('loadedmetadata', function () {
+      const cur = TRACKS[activeIdx];
+      if (!cur || cur.playbackType !== 'audio') return;
+      updateProgress(audioEl.currentTime, audioEl.duration || cur.durationSec || 0);
+    });
+    audioEl.addEventListener('timeupdate', function () {
+      const cur = TRACKS[activeIdx];
+      if (!cur || cur.playbackType !== 'audio') return;
+      updateProgress(audioEl.currentTime, audioEl.duration || cur.durationSec || 0);
+    });
+    audioEl.addEventListener('play', function () {
+      const cur = TRACKS[activeIdx];
+      if (!cur || cur.playbackType !== 'audio') return;
+      isPlaying = true;
+      miniSub.textContent = cur.artist + (cur.isPreview ? ' · 30s Preview' : '');
+      updateUiState();
+    });
+    audioEl.addEventListener('pause', function () {
+      const cur = TRACKS[activeIdx];
+      if (!cur || cur.playbackType !== 'audio') return;
+      if (Date.now() < switchSuppressUntil) return;
+      isPlaying = false;
+      updateUiState();
+    });
+    audioEl.addEventListener('ended', function () {
+      const cur = TRACKS[activeIdx];
+      if (!cur || cur.playbackType !== 'audio') return;
+      playNext();
+    });
+    audioEl.addEventListener('error', function () {
+      const cur = TRACKS[activeIdx];
+      if (!cur || cur.playbackType !== 'audio') return;
+      isPlaying = false;
+      miniSub.textContent = 'Could not load audio stream';
+      updateUiState();
+    });
+
+    function loadAndPlayTrack(idx) {
+      if (idx < 0 || idx >= TRACKS.length) return;
+      const track = TRACKS[idx];
+      switchSuppressUntil = Date.now() + 2500;
+      stopAllEngines();
+
+      activeIdx = idx;
+      isPlaying = true;
+      curSec = 0;
+      durSec = track.durationSec || 0;
+      seekBar.value = '0';
+      seekBar.max = String(durSec || 100);
+      curTime.textContent = '0:00';
+      durTime.textContent = formatTime(durSec);
+
+      miniTitle.textContent = track.title || 'Untitled';
+      miniSub.textContent = 'Loading ' + (track.sourceName || 'stream') + '...';
+      renderMiniArtwork(track.artwork);
+      miniPlayer.classList.add('show');
+      syncMiniHeight();
+      updateUiState();
+
+      if (track.playbackType === 'youtube' && track.playbackId) {
+        playYouTube(track, idx);
+      } else if (track.playbackType === 'soundcloud' && track.trackUrl) {
+        playSoundCloud(track, idx);
+      } else if (track.streamUrl) {
+        applyVolume();
+        audioEl.src = track.streamUrl;
+        audioEl.play().catch(function () {
+          if (activeIdx === idx) {
+            isPlaying = false;
+            miniSub.textContent = 'Tap play to start audio';
+            updateUiState();
+          }
+        });
+      }
+    }
+
+    function togglePlayPause() {
+      if (!TRACKS.length) return;
+      if (activeIdx < 0) {
+        loadAndPlayTrack(0);
+        return;
+      }
+      const track = TRACKS[activeIdx];
+      if (isPlaying) {
+        isPlaying = false;
+        updateUiState();
+        if (track.playbackType === 'youtube') {
+          try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch {}
+        } else if (track.playbackType === 'soundcloud') {
+          try { if (scWidget && scWidget.pause) scWidget.pause(); } catch {}
+        } else {
+          try { audioEl.pause(); } catch {}
+        }
+      } else {
+        isPlaying = true;
+        updateUiState();
+        if (track.playbackType === 'youtube') {
+          try {
+            if (ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo();
+            else playYouTube(track, activeIdx);
+          } catch {}
+        } else if (track.playbackType === 'soundcloud') {
+          try {
+            if (scWidget && scWidget.play) scWidget.play();
+            else playSoundCloud(track, activeIdx);
+          } catch {}
+        } else {
+          audioEl.play().catch(function () {
+            isPlaying = false;
+            updateUiState();
+          });
+        }
+      }
+    }
+
+    function playNext() {
+      if (!TRACKS.length) return;
+      loadAndPlayTrack((activeIdx + 1) % TRACKS.length);
+    }
+
+    function playPrev() {
+      if (!TRACKS.length) return;
+      if (curSec > 3) {
+        seekTo(0);
+        return;
+      }
+      loadAndPlayTrack((activeIdx - 1 + TRACKS.length) % TRACKS.length);
+    }
+
+    function seekTo(sec) {
+      if (activeIdx < 0) return;
+      const track = TRACKS[activeIdx];
+      const clamped = Math.max(0, Math.min(durSec || sec, sec));
+      curSec = clamped;
+      curTime.textContent = formatTime(clamped);
+      if (track.playbackType === 'youtube') {
+        try { if (ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(clamped, true); } catch {}
+      } else if (track.playbackType === 'soundcloud') {
+        try { if (scWidget && scWidget.seekTo) scWidget.seekTo(clamped * 1000); } catch {}
+      } else {
+        try { audioEl.currentTime = clamped; } catch {}
+      }
+    }
+
+    playPauseBtn.addEventListener('click', togglePlayPause);
+    nextTrackBtn.addEventListener('click', playNext);
+    prevTrackBtn.addEventListener('click', playPrev);
+
+    seekBar.addEventListener('input', function () {
+      isSeeking = true;
+      curTime.textContent = formatTime(Number(seekBar.value));
+    });
+    seekBar.addEventListener('change', function () {
+      isSeeking = false;
+      seekTo(Number(seekBar.value));
+    });
+
+    volBar.addEventListener('input', function () {
+      volume = Number(volBar.value);
+      if (volume > 0 && isMuted) isMuted = false;
+      applyVolume();
+      updateUiState();
+    });
+    muteBtn.addEventListener('click', function () {
+      isMuted = !isMuted;
+      applyVolume();
+      updateUiState();
+    });
+
+    trackCount.textContent = TRACKS.length + (TRACKS.length === 1 ? ' song' : ' songs') + ' · streams online';
+
+    if (!TRACKS.length) {
+      emptyMusic.style.display = 'block';
+    } else {
+      miniPlayer.classList.add('show');
+      miniTitle.textContent = TRACKS[0].title || 'Ready';
+      miniSub.textContent = TRACKS[0].artist || 'Tap play to listen';
+      renderMiniArtwork(TRACKS[0].artwork);
+      syncMiniHeight();
+
+      TRACKS.forEach(function (track, idx) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'track-row';
+
+        const art = document.createElement('div');
+        art.className = 'track-art';
+        if (track.artwork) {
+          const img = document.createElement('img');
+          img.src = track.artwork;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          img.onerror = function () { art.innerHTML = SHARD_SVG; };
+          art.appendChild(img);
+        } else {
+          art.innerHTML = SHARD_SVG;
+        }
+
+        const info = document.createElement('div');
+        info.className = 'track-info';
+        const tTitle = document.createElement('div');
+        tTitle.className = 'track-title';
+        tTitle.textContent = track.title || 'Untitled';
+        const tArtist = document.createElement('div');
+        tArtist.className = 'track-artist';
+        tArtist.textContent = track.artist || 'Unknown Artist';
+        info.appendChild(tTitle);
+        info.appendChild(tArtist);
+
+        const right = document.createElement('div');
+        right.className = 'track-right';
+
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + (track.isPreview ? 'badge-preview' : 'badge-web');
+        badge.textContent = track.isPreview ? 'Preview' : (track.sourceName || 'Music');
+
+        const dur = document.createElement('span');
+        dur.className = 'track-dur';
+        dur.textContent = track.durationSec > 0 ? formatTime(track.durationSec) : '--:--';
+
+        const pill = document.createElement('span');
+        pill.className = 'track-play-pill';
+        pill.textContent = '▶';
+
+        right.appendChild(badge);
+        right.appendChild(dur);
+        right.appendChild(pill);
+
+        row.appendChild(art);
+        row.appendChild(info);
+        row.appendChild(right);
+        row.addEventListener('click', function () {
+          if (activeIdx === idx) togglePlayPause();
+          else loadAndPlayTrack(idx);
+        });
+
+        trackRows.push({ row: row, pill: pill });
+        trackList.appendChild(row);
+      });
+
+      const musicSearchWrap = document.getElementById('musicSearchWrap');
+      const musicSearchInput = document.getElementById('musicSearchInput');
+      const musicSearchClear = document.getElementById('musicSearchClear');
+      if (TRACKS.length < 3 && musicSearchWrap) {
+        musicSearchWrap.style.display = 'none';
+      }
+      if (musicSearchInput && musicSearchClear) {
+        const applyMusicFilter = function () {
+          const mq = (musicSearchInput.value || '').trim().toLowerCase();
+          musicSearchClear.classList.toggle('show', mq.length > 0);
+          let shown = 0;
+          TRACKS.forEach(function (track, idx) {
+            const match =
+              !mq ||
+              String(track.title || '').toLowerCase().indexOf(mq) !== -1 ||
+              String(track.artist || '').toLowerCase().indexOf(mq) !== -1;
+            if (trackRows[idx]) {
+              trackRows[idx].row.style.display = match ? 'flex' : 'none';
+            }
+            if (match) shown++;
+          });
+          emptyMusic.style.display = shown === 0 ? 'block' : 'none';
+          if (shown === 0) emptyMusic.textContent = 'No songs match your search.';
+        };
+        musicSearchInput.addEventListener('input', applyMusicFilter);
+        musicSearchClear.addEventListener('click', function () {
+          musicSearchInput.value = '';
+          applyMusicFilter();
+        });
+      }
+    }
+
+    // ---- Sync-Aware Account Sign-In & Cloud Progress (ONLY active if main Amethyst site responds to /api/lite/ping) ----
+    var syncAvailable = false;
+    var syncUser = null;
+    var progressByGameId = {};
+    var favoriteGameIds = {};
+
+    const liteAccountBtn = document.getElementById('liteAccountBtn');
+    const liteAccountDot = document.getElementById('liteAccountDot');
+    const liteAccountLabel = document.getElementById('liteAccountLabel');
+    const liteSignInModal = document.getElementById('liteSignInModal');
+    const liteSignedOutPane = document.getElementById('liteSignedOutPane');
+    const liteSignedInPane = document.getElementById('liteSignedInPane');
+    const liteSignedInText = document.getElementById('liteSignedInText');
+    const liteAuthUser = document.getElementById('liteAuthUser');
+    const liteAuthPass = document.getElementById('liteAuthPass');
+    const liteAuthError = document.getElementById('liteAuthError');
+    const liteSkipSyncBtn = document.getElementById('liteSkipSyncBtn');
+    const liteLoginBtn = document.getElementById('liteLoginBtn');
+    const liteCloseModalBtn = document.getElementById('liteCloseModalBtn');
+    const liteRefreshSyncBtn = document.getElementById('liteRefreshSyncBtn');
+    const liteLogoutBtn = document.getElementById('liteLogoutBtn');
+    const liteSaveBtn = document.getElementById('liteSaveBtn');
+    const liteSaveDrawer = document.getElementById('liteSaveDrawer');
+    const liteSaveLabel = document.getElementById('liteSaveLabel');
+    const liteSaveNote = document.getElementById('liteSaveNote');
+    const liteSaveSubmit = document.getElementById('liteSaveSubmit');
+    const liteSaveStatus = document.getElementById('liteSaveStatus');
+
+    function safeStorageGet(k) {
+      try { return window.localStorage.getItem(k); } catch (e) { return null; }
+    }
+    function safeStorageSet(k, v) {
+      try { window.localStorage.setItem(k, v); } catch (e) {}
+    }
+    function safeStorageRemove(k) {
+      try { window.localStorage.removeItem(k); } catch (e) {}
+    }
+
+    function toSafeGameDocIdLite(rawId) {
+      const input = String(rawId || 'game').trim() || 'game';
+      const cleaned = input.replace(/[^a-zA-Z0-9_.\-]/g, '_').replace(/_+/g, '_');
+      if (cleaned === input && cleaned.length <= 120) return cleaned;
+      let hash = 2166136261;
+      for (let i = 0; i < input.length; i++) {
+        hash ^= input.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const suffix = (hash >>> 0).toString(36);
+      const base = cleaned.slice(0, Math.max(1, 120 - suffix.length - 1));
+      return base + '_' + suffix;
+    }
+
+    function firestoreBaseUrl() {
+      if (!SYNC_CONFIG || !SYNC_CONFIG.projectId || !SYNC_CONFIG.apiKey) return '';
+      const dbId = SYNC_CONFIG.dbId || '(default)';
+      return 'https://firestore.googleapis.com/v1/projects/' +
+        encodeURIComponent(SYNC_CONFIG.projectId) +
+        '/databases/' + encodeURIComponent(dbId) + '/documents';
+    }
+
+    function fsStr(v) { return { stringValue: String(v || '') }; }
+    function fsNum(v) { return { integerValue: String(Math.max(0, Math.round(Number(v) || 0))) }; }
+    function readFsStr(f) { return f && typeof f.stringValue === 'string' ? f.stringValue : ''; }
+    function readFsNum(f) { return f ? Number(f.integerValue || f.doubleValue || 0) : 0; }
+
+    function updateAccountUi() {
+      if (!liteAccountBtn) return;
+      if (!syncAvailable) {
+        liteAccountBtn.classList.remove('visible');
+        return;
+      }
+      liteAccountBtn.classList.add('visible');
+      if (syncUser && syncUser.username) {
+        liteAccountDot.style.display = 'inline-block';
+        liteAccountLabel.textContent = '@' + syncUser.username;
+        liteSignedOutPane.style.display = 'none';
+        liteSignedInPane.style.display = 'flex';
+        liteSignedInText.textContent = 'Signed in as @' + syncUser.username + ' · Syncing with Amethyst';
+        if (liteSaveBtn && currentOpenGame) liteSaveBtn.style.display = 'inline-flex';
+      } else {
+        liteAccountDot.style.display = 'none';
+        liteAccountLabel.textContent = 'Sign In';
+        liteSignedOutPane.style.display = 'flex';
+        liteSignedInPane.style.display = 'none';
+        if (liteSaveBtn) liteSaveBtn.style.display = 'none';
+      }
+    }
+
+    function openSyncModal() {
+      if (!syncAvailable || !liteSignInModal) return;
+      if (liteAuthError) liteAuthError.textContent = '';
+      updateAccountUi();
+      liteSignInModal.classList.add('open');
+    }
+
+    function closeSyncModal() {
+      if (liteSignInModal) liteSignInModal.classList.remove('open');
+    }
+
+    async function pullAccountSyncData() {
+      if (!syncUser || !syncUser.username) return;
+      const base = firestoreBaseUrl();
+      if (!base) return;
+      const userLower = syncUser.username.toLowerCase();
+      const keyQ = '?key=' + encodeURIComponent(SYNC_CONFIG.apiKey);
+
+      try {
+        const res = await fetch(base + '/accounts/' + encodeURIComponent(userLower) + '/gameProgress' + keyQ + '&pageSize=100');
+        if (res.ok) {
+          const data = await res.json();
+          const nextMap = {};
+          if (Array.isArray(data.documents)) {
+            data.documents.forEach(function (docObj) {
+              const f = docObj.fields || {};
+              const gid = readFsStr(f.gameId);
+              if (gid) {
+                nextMap[gid] = {
+                  gameId: gid,
+                  title: readFsStr(f.title),
+                  playedCount: readFsNum(f.playedCount),
+                  lastPlayed: readFsStr(f.lastPlayed),
+                  progressLabel: readFsStr(f.progressLabel),
+                  note: readFsStr(f.note),
+                  saveData: readFsStr(f.saveData),
+                  updatedAt: readFsStr(f.updatedAt),
+                };
+              }
+            });
+          }
+          progressByGameId = nextMap;
+        }
+      } catch (e) {}
+
+      try {
+        const libRes = await fetch(base + '/accounts/' + encodeURIComponent(userLower) + '/library/state' + keyQ);
+        if (libRes.ok) {
+          const libData = await libRes.json();
+          const favMap = libData.fields && libData.fields.favorites && libData.fields.favorites.mapValue && libData.fields.favorites.mapValue.fields;
+          const nextFavs = {};
+          if (favMap) {
+            Object.keys(favMap).forEach(function (k) {
+              const gFields = favMap[k] && favMap[k].mapValue && favMap[k].mapValue.fields;
+              const gid = gFields ? readFsStr(gFields.id) : '';
+              if (gid) nextFavs[gid] = true;
+            });
+          }
+          favoriteGameIds = nextFavs;
+        }
+      } catch (e) {}
+
+      renderGames();
+    }
+
+    function loadProgressIntoDrawer(game) {
+      if (!liteSaveLabel || !liteSaveNote) return;
+      const rec = progressByGameId[game.id];
+      liteSaveLabel.value = rec && rec.progressLabel ? rec.progressLabel : '';
+      liteSaveNote.value = rec && rec.note ? rec.note : '';
+    }
+
+    async function saveLiteProgressRecord(game, extraLabel, extraNote, includeStorage) {
+      if (!syncAvailable || !syncUser || !syncUser.username || !game) return false;
+      const base = firestoreBaseUrl();
+      if (!base) return false;
+      const userLower = syncUser.username.toLowerCase();
+      const docId = toSafeGameDocIdLite(game.id);
+      const prev = progressByGameId[game.id] || { playedCount: 0 };
+      const nowIso = new Date().toISOString();
+
+      const fields = {
+        gameId: fsStr(String(game.id || '').slice(0, 160)),
+        title: fsStr(String(game.title || 'Game').slice(0, 160)),
+        playedCount: fsNum(includeStorage ? Math.max(1, prev.playedCount || 0) : ((prev.playedCount || 0) + 1)),
+        lastPlayed: fsStr(nowIso),
+        updatedAt: fsStr(nowIso),
+      };
+
+      const labelVal = typeof extraLabel === 'string' ? extraLabel.trim().slice(0, 80) : (prev.progressLabel || '');
+      const noteVal = typeof extraNote === 'string' ? extraNote.trim().slice(0, 1000) : (prev.note || '');
+      if (labelVal) fields.progressLabel = fsStr(labelVal);
+      if (noteVal) fields.note = fsStr(noteVal);
+
+      if (includeStorage) {
+        let saveStr = prev.saveData || '';
+        try {
+          const st = frame && frame.contentWindow ? frame.contentWindow.localStorage : null;
+          if (st) {
+            const snap = {};
+            let total = 2;
+            let count = 0;
+            for (let i = 0; i < st.length; i++) {
+              const k = st.key(i);
+              if (!k || k.indexOf('amethyst_lite_') === 0 || k.indexOf('atlas_') === 0) continue;
+              const v = st.getItem(k);
+              if (v === null) continue;
+              const cost = k.length + v.length + 8;
+              if (total + cost > 160000) continue;
+              snap[k] = v;
+              total += cost;
+              count++;
+            }
+            if (count > 0) saveStr = JSON.stringify(snap);
+          }
+        } catch (e) {}
+        if (saveStr && saveStr.length <= 180000) {
+          fields.saveData = fsStr(saveStr);
+        }
+      } else if (prev.saveData && prev.saveData.length <= 180000) {
+        fields.saveData = fsStr(prev.saveData);
+      }
+
+      const url = base + '/accounts/' + encodeURIComponent(userLower) +
+        '/gameProgress/' + encodeURIComponent(docId) +
+        '?key=' + encodeURIComponent(SYNC_CONFIG.apiKey);
+
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: fields }),
+      });
+      if (!res.ok) return false;
+
+      progressByGameId[game.id] = {
+        gameId: game.id,
+        title: game.title,
+        playedCount: readFsNum(fields.playedCount),
+        lastPlayed: nowIso,
+        progressLabel: labelVal,
+        note: noteVal,
+        saveData: fields.saveData ? readFsStr(fields.saveData) : undefined,
+        updatedAt: nowIso,
+      };
+      renderGames();
+      return true;
+    }
+
+    function recordLiteGamePlay(game) {
+      saveLiteProgressRecord(game, undefined, undefined, false).catch(function () {});
+    }
+
+    if (liteAccountBtn) liteAccountBtn.addEventListener('click', openSyncModal);
+    if (liteSkipSyncBtn) {
+      liteSkipSyncBtn.addEventListener('click', function () {
+        safeStorageSet('amethyst_lite_skip_sync', '1');
+        closeSyncModal();
+      });
+    }
+    if (liteCloseModalBtn) liteCloseModalBtn.addEventListener('click', closeSyncModal);
+    if (liteRefreshSyncBtn) {
+      liteRefreshSyncBtn.addEventListener('click', async function () {
+        liteRefreshSyncBtn.textContent = 'Syncing...';
+        await pullAccountSyncData();
+        liteRefreshSyncBtn.textContent = 'Sync Now';
+      });
+    }
+    if (liteLogoutBtn) {
+      liteLogoutBtn.addEventListener('click', function () {
+        syncUser = null;
+        progressByGameId = {};
+        favoriteGameIds = {};
+        safeStorageRemove('amethyst_lite_user');
+        updateAccountUi();
+        renderGames();
+        closeSyncModal();
+      });
+    }
+    if (liteLoginBtn) {
+      liteLoginBtn.addEventListener('click', async function () {
+        const u = (liteAuthUser.value || '').trim();
+        const p = liteAuthPass.value || '';
+        if (!u || !p) {
+          liteAuthError.textContent = 'Enter both username and password.';
+          return;
+        }
+        liteAuthError.textContent = '';
+        liteLoginBtn.disabled = true;
+        liteLoginBtn.textContent = 'Signing In...';
+        try {
+          const base = firestoreBaseUrl();
+          const res = await fetch(
+            base + '/accounts/' + encodeURIComponent(u.toLowerCase()) +
+            '?key=' + encodeURIComponent(SYNC_CONFIG.apiKey)
+          );
+          if (!res.ok) {
+            liteAuthError.textContent = 'Account not found on Amethyst.';
+            return;
+          }
+          const docData = await res.json();
+          const f = docData.fields || {};
+          const storedPass = readFsStr(f.password);
+          if (storedPass !== p) {
+            liteAuthError.textContent = 'Incorrect password.';
+            return;
+          }
+          const displayName = readFsStr(f.username) || u;
+          syncUser = { username: displayName };
+          safeStorageSet('amethyst_lite_user', JSON.stringify(syncUser));
+          safeStorageRemove('amethyst_lite_skip_sync');
+          liteAuthPass.value = '';
+          updateAccountUi();
+          await pullAccountSyncData();
+          closeSyncModal();
+        } catch (err) {
+          liteAuthError.textContent = 'Could not reach Amethyst accounts right now.';
+        } finally {
+          liteLoginBtn.disabled = false;
+          liteLoginBtn.textContent = 'Sign In & Sync';
+        }
+      });
+    }
+    if (liteSaveBtn && liteSaveDrawer) {
+      liteSaveBtn.addEventListener('click', function () {
+        liteSaveDrawer.classList.toggle('open');
+        if (liteSaveStatus) liteSaveStatus.textContent = '';
+      });
+    }
+    if (liteSaveSubmit) {
+      liteSaveSubmit.addEventListener('click', async function () {
+        if (!currentOpenGame || !syncUser) return;
+        liteSaveSubmit.disabled = true;
+        liteSaveStatus.textContent = 'Saving to your account...';
+        try {
+          const ok = await saveLiteProgressRecord(
+            currentOpenGame,
+            liteSaveLabel.value,
+            liteSaveNote.value,
+            true
+          );
+          liteSaveStatus.textContent = ok
+            ? 'Saved and synced to your Amethyst account!'
+            : 'Could not save right now.';
+        } catch (e) {
+          liteSaveStatus.textContent = 'Could not save right now.';
+        } finally {
+          liteSaveSubmit.disabled = false;
+        }
+      });
+    }
+
+    (function probeSyncAvailability() {
+      if (!SYNC_CONFIG || !SYNC_CONFIG.origin || !SYNC_CONFIG.projectId || !SYNC_CONFIG.apiKey) return;
+      const ac = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ac ? setTimeout(function () { ac.abort(); }, 2500) : null;
+      fetch(SYNC_CONFIG.origin + '/api/lite/ping', {
+        method: 'GET',
+        mode: 'cors',
+        cache: 'no-store',
+        signal: ac ? ac.signal : undefined,
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (timer) clearTimeout(timer);
+          if (!data || !data.ok || !data.sync) return;
+          syncAvailable = true;
+          try {
+            const rawSaved = safeStorageGet('amethyst_lite_user');
+            if (rawSaved) {
+              const parsed = JSON.parse(rawSaved);
+              if (parsed && parsed.username) syncUser = parsed;
+            }
+          } catch (e) {}
+          updateAccountUi();
+          if (syncUser) {
+            pullAccountSyncData();
+          } else if (safeStorageGet('amethyst_lite_skip_sync') !== '1') {
+            openSyncModal();
+          }
+        })
+        .catch(function () {
+          if (timer) clearTimeout(timer);
+          // Normal site unreachable: stay 100% offline with zero sign-in prompt
+        });
+    })();
   </script>
 </body>
 </html>`;
@@ -4579,16 +6665,21 @@ async function startServer() {
   app.post('/api/export-lite-html', async (req, res) => {
     try {
       const rawGames = Array.isArray(req.body?.games) ? (req.body.games as ExportGameInput[]) : [];
-      if (rawGames.length === 0) {
-        return res.status(400).json({ error: 'Select at least one game to include.' });
+      const rawTracks = Array.isArray(req.body?.tracks) ? (req.body.tracks as ExportTrackInput[]) : [];
+
+      if (rawGames.length === 0 && rawTracks.length === 0) {
+        return res.status(400).json({ error: 'Select at least one game or song to include.' });
       }
       if (rawGames.length > 12) {
         return res.status(400).json({ error: 'You can include up to 12 games per download.' });
       }
+      if (rawTracks.length > 12) {
+        return res.status(400).json({ error: 'You can include up to 12 songs per download.' });
+      }
 
-      const MAX_GAME_BYTES = 5 * 1024 * 1024;
       const MAX_TOTAL_BYTES = 22 * 1024 * 1024;
       let totalEmbeddedBytes = 0;
+      let skippedGamesCount = 0;
 
       let faviconDataUri = '';
       try {
@@ -4626,17 +6717,22 @@ async function startServer() {
               if (upstream.ok) {
                 const ct = guessMimeType(safeUrl.pathname, upstream.headers.get('content-type') || '');
                 if (ct.toLowerCase().includes('text/html')) {
-                  let html = await upstream.text();
-                  const byteLen = Buffer.byteLength(html, 'utf8');
-                  if (byteLen > 0 && byteLen <= MAX_GAME_BYTES && totalEmbeddedBytes + byteLen <= MAX_TOTAL_BYTES) {
-                    const standalone = isLikelyStandaloneHtml(html);
+                  const rawHtml = await upstream.text();
+                  const standalone = isStrictlyStandaloneHtml(rawHtml);
+                  let cleanedHtml = stripTrackersFromGameHtml(rawHtml);
+                  if (!standalone && !/<base\b/i.test(cleanedHtml)) {
                     const baseDir = new URL('./', safeUrl.toString()).toString();
-                    if (!standalone) {
-                      const baseTag = `<base href="${escapeHtmlAttrLite(baseDir)}">`;
-                      html = /<head[^>]*>/i.test(html)
-                        ? html.replace(/<head[^>]*>/i, (m) => `${m}${baseTag}`)
-                        : `<head>${baseTag}</head>${html}`;
-                    }
+                    const baseTag = `<base href="${escapeHtmlAttrLite(baseDir)}">`;
+                    cleanedHtml = /<head[^>]*>/i.test(cleanedHtml)
+                      ? cleanedHtml.replace(/<head[^>]*>/i, (m) => `${m}${baseTag}`)
+                      : `<head>${baseTag}</head>${cleanedHtml}`;
+                  }
+                  const byteLen = Buffer.byteLength(cleanedHtml, 'utf8');
+                  if (
+                    byteLen > 0 &&
+                    byteLen <= MAX_LITE_GAME_BYTES &&
+                    totalEmbeddedBytes + byteLen <= MAX_TOTAL_BYTES
+                  ) {
                     totalEmbeddedBytes += byteLen;
                     exported.push({
                       id: String(g.id || `game-${i}`).slice(0, 120),
@@ -4645,7 +6741,7 @@ async function startServer() {
                       genre,
                       thumbnailData,
                       mode: standalone ? 'embedded' : 'online-assets',
-                      embeddedHtmlBase64: Buffer.from(html, 'utf8').toString('base64'),
+                      embeddedHtmlBase64: Buffer.from(cleanedHtml, 'utf8').toString('base64'),
                       launchUrl: safeUrl.toString(),
                     });
                     continue;
@@ -4671,21 +6767,177 @@ async function startServer() {
             mode: 'link',
             launchUrl: safeLaunch,
           });
+        } else {
+          skippedGamesCount++;
         }
       }
 
-      if (exported.length === 0) {
-        return res.status(400).json({ error: 'None of the selected games could be exported.' });
+      // Export music tracks in small parallel batches so Spotify/Apple/Deezer tracks resolve to playable streams
+      const exportOneTrack = async (t: ExportTrackInput, i: number): Promise<ExportedTrackRecord | null> => {
+        const title = String(t?.title || 'Untitled').trim().slice(0, 140) || 'Untitled';
+        const artist = String(t?.artist || 'Unknown Artist').trim().slice(0, 120) || 'Unknown Artist';
+        const sourceName = String(t?.sourceName || t?.source || 'Music').trim().slice(0, 32);
+        const artwork = sanitizeTrackArtworkLite(t?.artwork);
+        const durationSec = Math.max(0, Math.min(7200, Math.round(Number(t?.durationSec) || 0)));
+        const id = String(t?.id || `track-${i}`).slice(0, 120);
+        const pType = String(t?.playbackType || '').toLowerCase();
+
+        if (pType === 'youtube') {
+          const ytId = sanitizeYouTubeIdLite(t?.playbackId);
+          if (!ytId) return null;
+          return { id, title, artist, artwork, durationSec, sourceName, playbackType: 'youtube', playbackId: ytId };
+        }
+
+        if (pType === 'soundcloud') {
+          const scUrl = sanitizeSoundCloudUrlLite(t?.sourceUrl);
+          if (!scUrl) return null;
+          return { id, title, artist, artwork, durationSec, sourceName, playbackType: 'soundcloud', trackUrl: scUrl };
+        }
+
+        if (pType === 'audio') {
+          const sUrl = sanitizeHttpUrlLite(t?.streamUrl);
+          if (!sUrl) return null;
+          return { id, title, artist, artwork, durationSec, sourceName, playbackType: 'audio', streamUrl: sUrl };
+        }
+
+        // Resolve Spotify / Apple Music / Deezer tracks right now so the downloaded HTML needs no /api backend
+        const resolved = await resolveMusicStreamCore({
+          title,
+          artist,
+          expectedDurationSec: durationSec,
+        });
+
+        if (resolved.playbackType === 'youtube') {
+          const ytId = sanitizeYouTubeIdLite(resolved.playbackId);
+          if (ytId) {
+            return {
+              id,
+              title,
+              artist,
+              artwork,
+              durationSec: resolved.durationSec || durationSec,
+              sourceName,
+              playbackType: 'youtube',
+              playbackId: ytId,
+            };
+          }
+        } else if (resolved.playbackType === 'audio') {
+          const sUrl = sanitizeHttpUrlLite(resolved.streamUrl);
+          if (sUrl) {
+            return {
+              id,
+              title,
+              artist,
+              artwork,
+              durationSec: resolved.durationSec || durationSec,
+              sourceName,
+              playbackType: 'audio',
+              streamUrl: sUrl,
+            };
+          }
+        }
+
+        // Fallback to sanitized preview URL if available
+        const preview = sanitizeHttpUrlLite(t?.previewUrl);
+        if (preview) {
+          return {
+            id,
+            title,
+            artist,
+            artwork,
+            durationSec: 30,
+            sourceName,
+            playbackType: 'audio',
+            streamUrl: preview,
+            isPreview: true,
+          };
+        }
+
+        return null;
+      };
+
+      const exportedTracks: ExportedTrackRecord[] = [];
+      for (let i = 0; i < rawTracks.length; i += 4) {
+        const batch = rawTracks.slice(i, i + 4);
+        const results = await Promise.all(batch.map((t, offset) => exportOneTrack(t || {}, i + offset)));
+        for (const r of results) {
+          if (r) exportedTracks.push(r);
+        }
+      }
+
+      if (exported.length === 0 && exportedTracks.length === 0) {
+        return res.status(400).json({ error: 'None of the selected games or songs could be exported.' });
       }
 
       const offlineCount = exported.filter((g) => g.mode === 'embedded').length;
-      const htmlDoc = buildAmethystLiteHtml(exported, faviconDataUri);
+      const ICON_PRESET_MAP: Record<string, { url: string; mime: string }> = {
+        classroom: { url: 'https://ssl.gstatic.com/classroom/favicon.png', mime: 'image/png' },
+        drive: { url: 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png', mime: 'image/png' },
+        docs: { url: 'https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico', mime: 'image/x-icon' },
+        notes: { url: 'https://ssl.gstatic.com/keep/keep_2020q4v2.ico', mime: 'image/x-icon' },
+      };
+      const rawCustomTitle = typeof req.body?.customTitle === 'string' ? req.body.customTitle : '';
+      const cleanCustomTitle = rawCustomTitle.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60) || 'Amethyst Lite';
+      const rawCustomIcon = typeof req.body?.customIcon === 'string' ? req.body.customIcon.trim() : '';
+      let resolvedCustomIcon = '';
+      let resolvedCustomIconMime = '';
+      if (ICON_PRESET_MAP[rawCustomIcon]) {
+        resolvedCustomIcon = ICON_PRESET_MAP[rawCustomIcon].url;
+        resolvedCustomIconMime = ICON_PRESET_MAP[rawCustomIcon].mime;
+      } else if (rawCustomIcon.startsWith('data:image/') && rawCustomIcon.length < 120000) {
+        resolvedCustomIcon = rawCustomIcon;
+      } else if (rawCustomIcon && rawCustomIcon !== 'amethyst') {
+        const safeIconUrl = sanitizeHttpUrlLite(rawCustomIcon);
+        if (safeIconUrl) resolvedCustomIcon = safeIconUrl;
+      }
+
+      let safeSyncOrigin = '';
+      const rawSyncOrigin = typeof req.body?.syncOrigin === 'string' ? req.body.syncOrigin.trim() : '';
+      if (rawSyncOrigin) {
+        try {
+          const u = new URL(rawSyncOrigin);
+          if (u.protocol === 'https:' || u.protocol === 'http:') {
+            safeSyncOrigin = u.origin;
+          }
+        } catch {}
+      }
+      if (!safeSyncOrigin && req.get('host')) {
+        const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : req.protocol;
+        try {
+          const u = new URL(`${proto}://${req.get('host')}`);
+          if (u.protocol === 'https:' || u.protocol === 'http:') {
+            safeSyncOrigin = u.origin;
+          }
+        } catch {}
+      }
+
+      const syncConfig =
+        safeSyncOrigin && firebaseAppletCfg?.projectId && firebaseAppletCfg?.apiKey
+          ? {
+              origin: safeSyncOrigin,
+              projectId: firebaseAppletCfg.projectId,
+              dbId: firebaseAppletCfg.firestoreDatabaseId || '(default)',
+              apiKey: firebaseAppletCfg.apiKey,
+            }
+          : null;
+
+      const htmlDoc = buildAmethystLiteHtml(exported, exportedTracks, faviconDataUri, {
+        customTitle: cleanCustomTitle,
+        customIcon: resolvedCustomIcon || undefined,
+        customIconMime: resolvedCustomIconMime || undefined,
+        syncConfig,
+      });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="amethyst-lite.html"');
       res.setHeader('X-Amethyst-Embedded-Count', String(offlineCount));
       res.setHeader('X-Amethyst-Total-Count', String(exported.length));
-      res.setHeader('Access-Control-Expose-Headers', 'X-Amethyst-Embedded-Count, X-Amethyst-Total-Count, Content-Length, Content-Range, Accept-Ranges');
+      res.setHeader('X-Amethyst-Skipped-Count', String(skippedGamesCount));
+      res.setHeader('X-Amethyst-Track-Count', String(exportedTracks.length));
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'X-Amethyst-Embedded-Count, X-Amethyst-Total-Count, X-Amethyst-Skipped-Count, X-Amethyst-Track-Count, Content-Length, Content-Range, Accept-Ranges'
+      );
       return res.send(htmlDoc);
     } catch (err: any) {
       console.error('Export lite HTML error:', err?.message || err);

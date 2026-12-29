@@ -1,22 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Friend, FriendRequest, NetworkUser, UserProfile } from '../types';
+import { FollowRelation, Friend, FriendRequest, NetworkUser, UserProfile } from '../types';
 import {
   getAllNetworkUsers,
   subscribeToNetworkUsers,
   findNetworkUserAsync,
 } from '../services/userService';
 import { MISSING_TEXTURE_DATA_URL } from '../utils/assets';
-import { X, Search, UserPlus, Clock, Check, UserX, AlertCircle, Loader2 } from 'lucide-react';
+import { X, Search, UserPlus, Clock, Check, UserX, AlertCircle, Loader2, UserCheck, Heart } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 
 interface FriendBrowserModalProps {
   userProfile: UserProfile;
   friends: Friend[];
   requests: FriendRequest[];
+  following?: FollowRelation[];
   onSendRequest: (targetUser: NetworkUser) => void;
   onAcceptRequest: (request: FriendRequest) => void;
   onDeclineRequest: (requestId: string) => void;
   onRemoveFriend?: (friendId: string) => void;
+  onFollowUser?: (targetUser: NetworkUser) => void;
+  onUnfollowUser?: (targetUsername: string) => void;
   onClose: () => void;
 }
 
@@ -24,10 +27,13 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
   userProfile,
   friends,
   requests,
+  following = [],
   onSendRequest,
   onAcceptRequest,
   onDeclineRequest,
   onRemoveFriend,
+  onFollowUser,
+  onUnfollowUser,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'browse' | 'direct' | 'requests'>('browse');
@@ -66,6 +72,9 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
 
   const isFriend = (username: string) =>
     friends.some((f) => f.username.toLowerCase() === username.toLowerCase());
+
+  const isFollowingUser = (username: string) =>
+    following.some((f) => f.target.toLowerCase() === username.toLowerCase());
 
   const hasPendingOutgoing = (username: string) =>
     outgoingRequests.some((r) => r.toUser.toLowerCase() === username.toLowerCase());
@@ -276,7 +285,34 @@ export const FriendBrowserModal: React.FC<FriendBrowserModalProps> = ({
                       </div>
 
                       {/* Action */}
-                      <div>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {(onFollowUser || onUnfollowUser) && (() => {
+                          const followed = isFollowingUser(user.username);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (followed && onUnfollowUser) {
+                                  sounds.playBack();
+                                  onUnfollowUser(user.username);
+                                } else if (!followed && onFollowUser) {
+                                  sounds.playSelect();
+                                  onFollowUser(user);
+                                }
+                              }}
+                              className={`px-2.5 py-1.5 text-xs font-bold rounded-lg border transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                                followed
+                                  ? 'bg-pink-950/50 hover:bg-red-950/60 border-pink-500/40 text-pink-200 hover:text-red-300'
+                                  : 'bg-[#221a36] hover:bg-pink-950/40 border-[#3d2d63] hover:border-pink-500/40 text-slate-200 hover:text-pink-200'
+                              }`}
+                              title={followed ? `Unfollow ${user.username}` : `Follow ${user.username}`}
+                            >
+                              {followed ? <UserCheck className="w-3.5 h-3.5" /> : <Heart className="w-3.5 h-3.5" />}
+                              <span>{followed ? 'Following' : 'Follow'}</span>
+                            </button>
+                          );
+                        })()}
+
                         {alreadyFriend ? (
                           <div className="flex items-center gap-1.5">
                             <span className="px-2.5 py-1 bg-emerald-950/60 text-emerald-400 text-xs font-bold rounded-lg border border-emerald-800/40 inline-flex items-center gap-1">

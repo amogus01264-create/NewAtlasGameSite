@@ -19,6 +19,7 @@ import {
   Link2,
   Check,
   Download,
+  Search,
 } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { CLOAK_PRESETS } from '../services/tabCloak';
@@ -35,6 +36,7 @@ interface HeaderNavProps {
   onOpenAddFriend: () => void;
   onOpenTabCloak: () => void;
   onOpenDownloadLite?: () => void;
+  onOpenQuickSearch?: () => void;
   onOpenSettings: () => void;
   onOpenStartStream?: () => void;
   activeStreamsCount?: number;
@@ -55,6 +57,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   onOpenAddFriend,
   onOpenTabCloak,
   onOpenDownloadLite,
+  onOpenQuickSearch,
   onOpenSettings,
   onOpenStartStream,
   activeStreamsCount = 0,
@@ -188,22 +191,46 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   };
 
   return (
-    <header className="relative z-20 w-full px-8 pt-5 pb-3 flex flex-col gap-4 select-none">
+    <header className="relative z-20 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-2.5 sm:pb-3 flex flex-col gap-3 sm:gap-4 select-none">
       {/* Top Bar with Logo & Fast Action Buttons */}
-      <div className="flex items-center justify-between">
-        {/* Left: Atlas Wordmark Logo */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        {/* Left: Amethyst Wordmark Logo */}
         <div
           onClick={() => {
             sounds.playSelect();
             onTabChange('HOME');
           }}
-          className="cursor-pointer flex items-center gap-3"
+          className="cursor-pointer flex items-center gap-2 shrink-0"
         >
-          <AtlasLogo size="md" />
+          <span className="sm:hidden">
+            <AtlasLogo size="sm" />
+          </span>
+          <span className="hidden sm:inline-flex">
+            <AtlasLogo size="md" />
+          </span>
         </div>
 
-        {/* Right: Quick Actions */}
-        <div className="flex items-center gap-3">
+        {/* Right: Quick Actions (wraps cleanly on phones so nothing overflows) */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0">
+          {/* Global Quick Search Button */}
+          {onOpenQuickSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playSelect();
+                onOpenQuickSearch();
+              }}
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-[#191226] hover:bg-[#251b38] border border-[#32254a] text-slate-200 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
+              title="Quick Search (Ctrl+K or /)"
+            >
+              <Search className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+              <span className="hidden lg:inline">Search</span>
+              <kbd className="hidden xl:inline-block ml-0.5 px-1.5 py-0.5 text-[9px] font-bold text-slate-400 bg-[#120c1f] border border-[#34274f] rounded">
+                Ctrl+K
+              </kbd>
+            </button>
+          )}
+
           {/* Go Live / Start Stream Button */}
           {onOpenStartStream && (
             <button
@@ -211,11 +238,11 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 sounds.playSelect();
                 onOpenStartStream();
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-500/60 text-red-400 hover:text-red-300 text-xs font-bold rounded-lg transition-colors shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-500/60 text-red-400 hover:text-red-300 text-xs font-bold rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
               title="Go Live: Stream your game to friends or public"
             >
-              <Radio className="w-3.5 h-3.5 animate-pulse text-red-500" />
-              <span className="hidden sm:inline">Go Live</span>
+              <Radio className="w-3.5 h-3.5 animate-pulse text-red-500 shrink-0" />
+              <span className="hidden md:inline">Go Live</span>
             </button>
           )}
 
@@ -225,29 +252,31 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               sounds.playSelect();
               onOpenAddGame();
             }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#8b5cf6]/20 hover:bg-[#8b5cf6]/35 border border-[#8b5cf6]/60 text-purple-200 text-xs font-bold rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 bg-[#8b5cf6]/20 hover:bg-[#8b5cf6]/35 border border-[#8b5cf6]/60 text-purple-200 text-xs font-bold rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
+            title="Add Game"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Game</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Add Game</span>
           </button>
 
           {/* Add Friend Button */}
           {userProfile.isGuest ? (
             <button
               onClick={handleAddFriendClick}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1b1429] hover:bg-[#251c38] border border-amber-500/30 text-amber-300 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 bg-[#1b1429] hover:bg-[#251c38] border border-amber-500/30 text-amber-300 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
               title="Guests cannot add friends. Click to sign in."
             >
-              <Lock className="w-3.5 h-3.5 text-amber-400" />
-              <span>Add Friend</span>
+              <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="hidden sm:inline">Add Friend</span>
             </button>
           ) : (
             <button
               onClick={handleAddFriendClick}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1b1429] hover:bg-[#251c38] border border-[#34274f] text-slate-200 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 bg-[#1b1429] hover:bg-[#251c38] border border-[#34274f] text-slate-200 text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
+              title="Add Friend"
             >
-              <UserPlus className="w-3.5 h-3.5 text-purple-300" />
-              <span>Add Friend</span>
+              <UserPlus className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+              <span className="hidden sm:inline">Add Friend</span>
             </button>
           )}
 
@@ -311,7 +340,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 sounds.playSelect();
                 onOpenDownloadLite();
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 bg-[#1c152e] hover:bg-[#281e40] border-[#34274f] text-purple-200"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 bg-[#1c152e] hover:bg-[#281e40] border-[#34274f] text-purple-200 min-h-[34px]"
               title="Download a stripped-down Amethyst Lite HTML file with only your chosen games"
             >
               <Download className="w-3.5 h-3.5 text-purple-300 shrink-0" />
@@ -322,11 +351,11 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           {/* Panic / Stealth Button */}
           <button
             onClick={onTriggerStealth}
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-300 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 text-red-300 text-xs font-semibold rounded-lg transition-colors cursor-pointer min-h-[34px] shrink-0"
             title="School Panic Key (P or ~)"
           >
-            <EyeOff className="w-3.5 h-3.5 text-red-400" />
-            <span className="hidden sm:inline">Panic (P)</span>
+            <EyeOff className="w-3.5 h-3.5 text-red-400 shrink-0" />
+            <span className="hidden md:inline">Panic (P)</span>
           </button>
 
           {/* Settings Button */}
@@ -506,7 +535,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       </div>
 
       {/* Navigation Tabs */}
-      <nav className="flex items-center gap-8 text-lg font-bold tracking-wider overflow-x-auto no-scrollbar">
+      <nav className="flex items-center gap-5 sm:gap-8 text-sm sm:text-lg font-bold tracking-wider overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
         {tabs.map((tab) => {
           const isActive = currentTab === tab.key;
           return (

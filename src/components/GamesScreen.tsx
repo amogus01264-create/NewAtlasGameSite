@@ -23,34 +23,29 @@ import {
   Star,
   EyeOff,
   Eye,
+  MoreVertical,
   ExternalLink,
+  FolderPlus,
+  Folder,
+  Shuffle,
+  Clock,
 } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { isGamePreset } from '../App';
+import {
+  GameCollection,
+  RecentGameEntry,
+  loadFavoriteGamesMap,
+  saveFavoriteGamesMap,
+  loadHiddenGamesMap,
+  saveHiddenGamesMap,
+  loadGameCollections,
+  saveGameCollections,
+  loadRecentGames,
+  LIBRARY_UPDATED_EVENT,
+} from '../services/qolService';
 
-type SourceTab = 'all' | CatalogSourceId | 'favorites' | 'hidden';
-
-const FAVORITES_STORAGE_KEY = 'amethyst_favorite_games';
-const HIDDEN_STORAGE_KEY = 'amethyst_hidden_games';
-
-function loadGameMap(storageKey: string): Record<string, CustomGame> {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveGameMap(storageKey: string, map: Record<string, CustomGame>): void {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(map));
-  } catch {
-    // ignore quota errors
-  }
-}
+type SourceTab = 'all' | CatalogSourceId | 'favorites' | 'hidden' | `folder:${string}`;
 
 function openGameInAboutBlank(game: CustomGame): boolean {
   if (typeof window === 'undefined') return false;
@@ -104,6 +99,9 @@ interface GamesScreenProps {
   onOpenAddGame: () => void;
   onDeleteGame: (id: string) => void;
   onClearCustomGames?: () => void;
+  recentGames?: RecentGameEntry[];
+  onSurpriseMe?: () => void;
+  libraryVersion?: number;
 }
 
 const PAGE_SIZE = 60;
@@ -170,6 +168,9 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
   onOpenAddGame,
   onDeleteGame,
   onClearCustomGames,
+  recentGames: propRecentGames,
+  onSurpriseMe,
+  libraryVersion = 0,
 }) => {
   const [activeSourceTab, setActiveSourceTab] = useState<SourceTab>('all');
   const [search, setSearch] = useState('');
@@ -178,17 +179,38 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const [favoriteMap, setFavoriteMap] = useState<Record<string, CustomGame>>(() =>
-    loadGameMap(FAVORITES_STORAGE_KEY)
+    loadFavoriteGamesMap()
   );
   const [hiddenMap, setHiddenMap] = useState<Record<string, CustomGame>>(() =>
-    loadGameMap(HIDDEN_STORAGE_KEY)
+    loadHiddenGamesMap()
   );
+  const [collections, setCollections] = useState<GameCollection[]>(() =>
+    loadGameCollections()
+  );
+  const [localRecent, setLocalRecent] = useState<RecentGameEntry[]>(() =>
+    loadRecentGames()
+  );
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+
   const [contextMenu, setContextMenu] = useState<{
     game: CustomGame;
     x: number;
     y: number;
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setFavoriteMap(loadFavoriteGamesMap());
+      setHiddenMap(loadHiddenGamesMap());
+      setCollections(loadGameCollections());
+      setLocalRecent(loadRecentGames());
+    };
+    sync();
+    window.addEventListener(LIBRARY_UPDATED_EVENT, sync);
+    return () => window.removeEventListener(LIBRARY_UPDATED_EVENT, sync);
+  }, [libraryVersion]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -228,7 +250,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         next[game.id] = { ...game, favorite: true };
         showToast(`Added "${game.title}" to Favorites`);
       }
-      saveGameMap(FAVORITES_STORAGE_KEY, next);
+      saveFavoriteGamesMap(next);
       return next;
     });
   };
@@ -246,9 +268,51 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         next[game.id] = game;
         showToast(`Hidden "${game.title}" — see the Hidden tab`);
       }
-      saveGameMap(HIDDEN_STORAGE_KEY, next);
+      saveHiddenGamesMap(next);
       return next;
     });
+  };
+
+  const handleCreateFolder = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newFolderName.trim().slice(0, 32);
+    if (!name) return;
+    const id = `col-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const next: GameCollection[] = [...collections, { id, name, games: [] }];
+    setCollections(next);
+    saveGameCollections(next);
+    setNewFolderName('');
+    setNewFolderOpen(false);
+    setActiveSourceTab(`folder:${id}`);
+    sounds.playSelect();
+    showToast(`Created folder "${name}"`);
+  };
+
+  const handleDeleteFolder = (folderId: string) => {
+    const target = collections.find((c) => c.id === folderId);
+    const next = collections.filter((c) => c.id !== folderId);
+    setCollections(next);
+    saveGameCollections(next);
+    if (activeSourceTab === `folder:${folderId}`) {
+      setActiveSourceTab('all');
+    }
+    sounds.playBack();
+    if (target) showToast(`Deleted folder "${target.name}"`);
+  };
+
+  const toggleGameInFolder = (folderId: string, game: CustomGame) => {
+    const next = collections.map((col) => {
+      if (col.id !== folderId) return col;
+      const exists = col.games.some((g) => g.id === game.id);
+      if (exists) {
+        showToast(`Removed "${game.title}" from ${col.name}`);
+        return { ...col, games: col.games.filter((g) => g.id !== game.id) };
+      }
+      showToast(`Added "${game.title}" to ${col.name}`);
+      return { ...col, games: [...col.games, game] };
+    });
+    setCollections(next);
+    saveGameCollections(next);
   };
 
   const customGamesCount = useMemo(
@@ -297,19 +361,38 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
     [hiddenMap]
   );
 
-  const sourceTabs: { id: SourceTab; label: string; count: number }[] = [
+  const activeRecentGames = useMemo(
+    () =>
+      (propRecentGames && propRecentGames.length > 0 ? propRecentGames : localRecent)
+        .filter((entry) => !hiddenMap[entry.game.id])
+        .slice(0, 6),
+    [propRecentGames, localRecent, hiddenMap]
+  );
+
+  const sourceTabs: { id: SourceTab; label: string; count: number; folderId?: string }[] = [
     { id: 'all', label: 'All Games', count: allGamesList.length },
     { id: 'truffled', label: 'Truffled', count: truffledList.length },
     { id: 'gnmath', label: 'GN-Math', count: gnmathList.length },
     { id: 'selenite', label: 'Selenite', count: seleniteList.length },
     { id: '3kh0', label: '3kh0', count: threekh0List.length },
     { id: 'favorites', label: 'Favorites', count: favoritesList.length },
+    ...collections.map((col) => ({
+      id: `folder:${col.id}` as SourceTab,
+      label: col.name,
+      count: col.games.filter((g) => !hiddenMap[g.id]).length,
+      folderId: col.id,
+    })),
     ...(hiddenList.length > 0
       ? [{ id: 'hidden' as SourceTab, label: 'Hidden', count: hiddenList.length }]
       : []),
   ];
 
   const activePool = useMemo(() => {
+    if (activeSourceTab.startsWith('folder:')) {
+      const folderId = activeSourceTab.slice('folder:'.length);
+      const col = collections.find((c) => c.id === folderId);
+      return col ? col.games.filter((g) => !hiddenMap[g.id]) : [];
+    }
     switch (activeSourceTab) {
       case 'truffled':
         return truffledList;
@@ -329,6 +412,8 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
     }
   }, [
     activeSourceTab,
+    collections,
+    hiddenMap,
     allGamesList,
     truffledList,
     gnmathList,
@@ -370,7 +455,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
   const unreachableSources = catalogSources.filter((s) => !s.ok);
 
   return (
-    <div className="relative z-10 w-full px-6 sm:px-8 py-4 select-none max-w-[1440px] mx-auto">
+    <div className="relative z-10 w-full px-3 sm:px-6 lg:px-8 py-3 sm:py-4 select-none max-w-[1440px] mx-auto">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div>
@@ -383,6 +468,34 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onSurpriseMe && (
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playLaunch();
+                onSurpriseMe();
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-600/50 text-emerald-200 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Launch a random game"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Surprise Me</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playSelect();
+              setNewFolderOpen((o) => !o);
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-[#1a1428] hover:bg-[#251c38] border border-[#34274f] text-slate-200 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title="Create a custom folder"
+          >
+            <FolderPlus className="w-3.5 h-3.5 text-purple-300" />
+            <span>+ Folder</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -425,26 +538,73 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         </div>
       </div>
 
-      {/* Source Tabs (All Games, Truffled, GN-Math, Selenite, 3kh0, My Library) */}
+      {/* Inline Create Folder Bar */}
+      {newFolderOpen && (
+        <form
+          onSubmit={handleCreateFolder}
+          className="mb-4 p-3 rounded-xl bg-[#181129] border border-purple-500/40 flex flex-wrap items-center gap-2"
+        >
+          <FolderPlus className="w-4 h-4 text-purple-300 shrink-0" />
+          <input
+            type="text"
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            maxLength={32}
+            placeholder="Folder name (e.g. Quick Breaks, Co-op, Faves)..."
+            autoFocus
+            className="flex-1 min-w-[180px] bg-[#0f0b18] border border-[#32254c] focus:border-purple-400 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none"
+          />
+          <button
+            type="submit"
+            className="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer"
+          >
+            Create
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNewFolderOpen(false);
+              setNewFolderName('');
+            }}
+            className="px-3 py-1.5 rounded-lg bg-[#241b38] hover:bg-[#31254c] text-xs font-semibold text-slate-300 cursor-pointer"
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+
+      {/* Source Tabs (All Games, Truffled, GN-Math, Selenite, 3kh0, Favorites, Custom Folders, Hidden) */}
       <div className="flex items-center gap-1.5 p-1.5 mb-4 bg-[#140f20] border border-[#2c2142] rounded-xl overflow-x-auto no-scrollbar">
         {sourceTabs.map((tab) => {
           const isActive = activeSourceTab === tab.id;
           return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleTabChange(tab.id)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 flex items-center gap-2 cursor-pointer ${
-                isActive
-                  ? 'bg-[#8b5cf6] text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-[#211933]'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className={`tabular-nums text-[11px] ${isActive ? 'text-purple-100' : 'text-slate-500'}`}>
-                {tab.count.toLocaleString()}
-              </span>
-            </button>
+            <div key={tab.id} className="flex items-center shrink-0">
+              <button
+                type="button"
+                onClick={() => handleTabChange(tab.id)}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                  isActive
+                    ? 'bg-[#8b5cf6] text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white hover:bg-[#211933]'
+                }`}
+              >
+                {tab.folderId && <Folder className="w-3 h-3 shrink-0" />}
+                <span>{tab.label}</span>
+                <span className={`tabular-nums text-[11px] ${isActive ? 'text-purple-100' : 'text-slate-500'}`}>
+                  {tab.count.toLocaleString()}
+                </span>
+              </button>
+              {tab.folderId && isActive && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteFolder(tab.folderId!)}
+                  className="ml-0.5 p-1.5 rounded-lg text-slate-400 hover:text-red-300 hover:bg-red-950/40 cursor-pointer"
+                  title={`Delete folder "${tab.label}"`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           );
         })}
       </div>
@@ -520,8 +680,45 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         </div>
       </div>
 
+      {/* Compact Recently Played Quick-Resume Strip */}
+      {!search && activeSourceTab === 'all' && selectedGenre === 'All' && activeRecentGames.length > 0 && (
+        <section className="mb-6">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-purple-300/90 mb-2.5">
+            <Clock className="w-3.5 h-3.5" />
+            <span>Recently Played</span>
+          </div>
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            {activeRecentGames.map(({ game }) => (
+              <button
+                key={`recent-${game.id}`}
+                type="button"
+                onClick={() => {
+                  sounds.playLaunch();
+                  onPlayGame(game);
+                }}
+                className="flex items-center gap-2.5 p-2 pr-3.5 rounded-xl bg-[#161124] hover:bg-[#211836] border border-[#2f234a] hover:border-purple-400/60 transition-colors cursor-pointer shrink-0 max-w-[220px] text-left"
+              >
+                <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#0e0a18] border border-[#32254c] shrink-0">
+                  <GameCoverImage
+                    src={game.thumbnail}
+                    fallbackSrc={game.fallbackThumbnail}
+                    title={game.title}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">{game.title}</div>
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {game.sourceName || game.genre}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Loading Indicator for Catalog Sources */}
-      {catalogLoading && catalogItems.length === 0 && activeSourceTab !== 'favorites' && activeSourceTab !== 'hidden' && (
+      {catalogLoading && catalogItems.length === 0 && activeSourceTab !== 'favorites' && activeSourceTab !== 'hidden' && !activeSourceTab.startsWith('folder:') && (
         <div className="mb-6 p-4 rounded-xl bg-[#161124] border border-[#2f2447] flex items-center gap-3 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 text-purple-400 animate-spin shrink-0" />
           <span>Loading live catalogs from Truffled, GN-Math, Selenite, and 3kh0...</span>
@@ -565,7 +762,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-4">
             {visibleGames.map((game) => {
               const showDelete = isLocalUserCustom(game);
               const isFav = Boolean(favoriteMap[game.id]);
@@ -624,12 +821,34 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
                           sounds.playExplosion();
                           onDeleteGame(game.id);
                         }}
-                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-red-600 text-slate-300 hover:text-white transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                        className="absolute top-2 right-10 md:right-2 p-1.5 rounded-lg bg-black/75 hover:bg-red-600 text-slate-300 hover:text-white transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100 cursor-pointer"
                         title="Delete Custom Game"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
+
+                    {/* Mobile / touch-friendly menu button for Play, New Tab, Favorite, Hide */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const menuW = 200;
+                        const menuH = 176;
+                        const x = Math.min(rect.right - menuW, window.innerWidth - menuW - 8);
+                        const y = Math.min(rect.bottom + 4, window.innerHeight - menuH - 8);
+                        setContextMenu({
+                          game,
+                          x: Math.max(8, x),
+                          y: Math.max(8, y),
+                        });
+                      }}
+                      aria-label={`Options for ${game.title}`}
+                      className="md:hidden absolute top-1.5 right-1.5 w-7 h-7 rounded-lg bg-black/75 border border-purple-500/30 text-slate-100 flex items-center justify-center cursor-pointer active:scale-95"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
                   </div>
 
                   {/* Clean Unboxed Title & Metadata */}
@@ -784,6 +1003,37 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
             <span>{favoriteMap[contextMenu.game.id] ? 'Unfavorite' : 'Favorite'}</span>
           </button>
 
+          {collections.length > 0 && (
+            <>
+              <div className="my-1 border-t border-[#2d2144]" />
+              <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-purple-300/75">
+                Folders
+              </div>
+              {collections.map((col) => {
+                const inFolder = col.games.some((g) => g.id === contextMenu.game.id);
+                return (
+                  <button
+                    key={col.id}
+                    type="button"
+                    onClick={() => {
+                      const target = contextMenu.game;
+                      setContextMenu(null);
+                      sounds.playSelect();
+                      toggleGameInFolder(col.id, target);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#8b5cf6] hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Folder className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{col.name}</span>
+                    </span>
+                    {inFolder && <span className="text-[10px] text-emerald-300 shrink-0">Added</span>}
+                  </button>
+                );
+              })}
+            </>
+          )}
+
           <div className="my-1 border-t border-[#2d2144]" />
 
           <button
@@ -804,7 +1054,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
             ) : (
               <>
                 <EyeOff className="w-3.5 h-3.5" />
-                <span>Hide</span>
+                <span>Hide / Report Broken</span>
               </>
             )}
           </button>

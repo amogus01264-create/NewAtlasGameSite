@@ -102,6 +102,32 @@ export interface NetworkUser {
   isRegisteredUser?: boolean;
 }
 
+export interface FollowRelation {
+  id: string;
+  follower: string;
+  followerDisplay: string;
+  followerPic?: string;
+  target: string;
+  targetDisplay: string;
+  targetPic?: string;
+  createdAt: string;
+  // Live enriched fields from accounts collection
+  status?: 'online' | 'playing' | 'offline';
+  currentGame?: string;
+}
+
+export interface GameProgressRecord {
+  gameId: string;
+  docId: string;
+  title: string;
+  playedCount: number;
+  lastPlayed?: string;
+  progressLabel?: string;
+  note?: string;
+  saveData?: string;
+  updatedAt: string;
+}
+
 export type NavTab = 'HOME' | 'GAMES' | 'EMULATORS' | 'MUSIC' | 'STREAMS' | 'FRIENDS' | 'SETTINGS';
 
 export type MusicSource =

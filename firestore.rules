@@ -37,6 +37,47 @@ service cloud.firestore {
         ));
     }
 
+    // Follow Validation Helper
+    function isValidFollow(data, followId) {
+      return data.keys().hasAll(['id', 'follower', 'target', 'createdAt'])
+        && data.keys().hasOnly(['id', 'follower', 'followerDisplay', 'followerPic', 'target', 'targetDisplay', 'targetPic', 'createdAt'])
+        && data.id is string && data.id == followId
+        && data.follower is string && data.follower.size() >= 3 && data.follower.size() <= 32
+        && data.target is string && data.target.size() >= 3 && data.target.size() <= 32
+        && data.follower != data.target
+        && data.id == data.follower + '_' + data.target
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('followerDisplay' in data) || (data.followerDisplay is string && data.followerDisplay.size() <= 32))
+        && (!('targetDisplay' in data) || (data.targetDisplay is string && data.targetDisplay.size() <= 32))
+        && (!('followerPic' in data) || (data.followerPic is string && data.followerPic.size() <= 500000))
+        && (!('targetPic' in data) || (data.targetPic is string && data.targetPic.size() <= 500000));
+    }
+
+    // Game Progress Validation Helper
+    function isValidGameProgress(data) {
+      return data.keys().hasAll(['gameId', 'title', 'playedCount', 'updatedAt'])
+        && data.keys().hasOnly(['gameId', 'title', 'playedCount', 'lastPlayed', 'progressLabel', 'note', 'saveData', 'updatedAt'])
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 160
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (data.playedCount is int || data.playedCount is float) && data.playedCount >= 0 && data.playedCount <= 1000000
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('lastPlayed' in data) || (data.lastPlayed is string && data.lastPlayed.size() <= 64))
+        && (!('progressLabel' in data) || (data.progressLabel is string && data.progressLabel.size() <= 80))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 1000))
+        && (!('saveData' in data) || (data.saveData is string && data.saveData.size() <= 200000));
+    }
+
+    // Account Library Validation Helper
+    function isValidAccountLibrary(data) {
+      return data.keys().hasAll(['updatedAt'])
+        && data.keys().hasOnly(['favorites', 'hidden', 'recentGames', 'collections', 'updatedAt'])
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('favorites' in data) || (data.favorites is map && data.favorites.size() <= 120))
+        && (!('hidden' in data) || (data.hidden is map && data.hidden.size() <= 120))
+        && (!('recentGames' in data) || (data.recentGames is list && data.recentGames.size() <= 12))
+        && (!('collections' in data) || (data.collections is list && data.collections.size() <= 24));
+    }
+
     // Connection test document
     match /test/{testId} {
       allow read: if true;
@@ -53,6 +94,49 @@ service cloud.firestore {
         && isValidUserAccount(incoming())
         && incoming().username.lower() == existing().username.lower();
       allow delete: if isValidId(username);
+
+      match /gameProgress/{gameId} {
+        allow get: if isValidId(username) && isValidId(gameId);
+        allow list: if isValidId(username);
+        allow create: if isValidId(username)
+          && isValidId(gameId)
+          && isValidGameProgress(incoming())
+          && exists(/databases/$(database)/documents/accounts/$(username));
+        allow update: if isValidId(username)
+          && isValidId(gameId)
+          && isValidGameProgress(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['gameId', 'title', 'playedCount', 'lastPlayed', 'progressLabel', 'note', 'saveData', 'updatedAt'])
+          && exists(/databases/$(database)/documents/accounts/$(username));
+        allow delete: if isValidId(username) && isValidId(gameId);
+      }
+
+      match /library/{docId} {
+        allow get: if isValidId(username) && docId == 'state';
+        allow create: if isValidId(username)
+          && docId == 'state'
+          && isValidAccountLibrary(incoming())
+          && exists(/databases/$(database)/documents/accounts/$(username));
+        allow update: if isValidId(username)
+          && docId == 'state'
+          && isValidAccountLibrary(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['favorites', 'hidden', 'recentGames', 'collections', 'updatedAt'])
+          && exists(/databases/$(database)/documents/accounts/$(username));
+        allow delete: if isValidId(username) && docId == 'state';
+      }
+    }
+
+    match /follows/{followId} {
+      allow get: if isValidId(followId);
+      allow list: if true;
+      allow create: if isValidId(followId)
+        && isValidFollow(incoming(), followId);
+      allow update: if isValidId(followId)
+        && isValidFollow(incoming(), followId)
+        && incoming().follower == existing().follower
+        && incoming().target == existing().target
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['followerDisplay', 'followerPic', 'targetDisplay', 'targetPic']);
+      allow delete: if isValidId(followId);
     }
 
     match /friends/{friendId} {

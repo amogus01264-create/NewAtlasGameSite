@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { UserProfile, TabCloakConfig } from '../types';
-import { X, Volume2, VolumeX, RotateCcw, User, ShieldCheck, Upload, Settings, Trash2, Shield, ExternalLink, Check, Loader2, RotateCw } from 'lucide-react';
+import { X, Volume2, VolumeX, RotateCcw, User, ShieldCheck, Upload, Settings, Trash2, Shield, ExternalLink, Check, Loader2, RotateCw, Download, FileJson } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
 import { applyTabCloak, saveTabCloak } from '../services/tabCloak';
 import { compressImageToDataUrl } from '../utils/imageCompressor';
@@ -18,6 +18,9 @@ interface SettingsModalProps {
   onResetData: () => void;
   onDeleteAccount?: (username: string) => Promise<void> | void;
   onOpenSafetyModal?: () => void;
+  onExportBackup?: () => void;
+  onImportBackup?: (rawJson: string) => { summary: string };
+  savedProgressCount?: number;
   onClose: () => void;
 }
 
@@ -33,20 +36,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetData,
   onDeleteAccount,
   onOpenSafetyModal,
+  onExportBackup,
+  onImportBackup,
+  savedProgressCount = 0,
   onClose,
 }) => {
-  const [gamertag, setGamertag] = useState(userProfile.gamertag);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isUploadingPic, setIsUploadingPic] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [backupMessage, setBackupMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSaveGamertag = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userProfile.isGuest || !gamertag.trim()) return;
-    await onUpdateProfile({ ...userProfile, gamertag: gamertag.trim() });
-    sounds.playSelect();
+    // Both guests and registered accounts have locked gamertags
   };
 
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -192,39 +197,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Gamertag Form */}
+            {/* Gamertag Display (locked for both guests and registered users) */}
             <form onSubmit={handleSaveGamertag} className="pt-2 border-t border-slate-700/60">
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
                   Amethyst Gamertag
                 </label>
-                {!userProfile.isGuest && (
-                  <span className="text-[10px] text-slate-400">
-                    Registered ID (locked)
-                  </span>
-                )}
+                <span className="text-[10px] text-amber-300/90 font-semibold">
+                  {userProfile.isGuest ? 'Guest name (locked)' : 'Registered ID (locked)'}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
                     type="text"
-                    value={userProfile.isGuest ? gamertag : userProfile.gamertag}
-                    onChange={(e) => setGamertag(e.target.value)}
-                    disabled={!userProfile.isGuest}
-                    maxLength={18}
-                    className="w-full bg-[#141a28] disabled:opacity-70 text-white text-sm font-bold pl-9 pr-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-[#8b5cf6]"
+                    value={userProfile.gamertag}
+                    disabled
+                    readOnly
+                    className="w-full bg-[#141a28] opacity-70 cursor-not-allowed text-white text-sm font-bold pl-9 pr-3 py-2 rounded-lg border border-slate-700 focus:outline-none"
                   />
                 </div>
-                {userProfile.isGuest && (
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                  >
-                    Save
-                  </button>
-                )}
               </div>
+              <p className="text-[10px] text-slate-400 mt-1.5">
+                {userProfile.isGuest
+                  ? 'Guest names cannot be changed — sign in or create an account to choose a custom name and save game progress.'
+                  : `Cloud sync active · ${savedProgressCount} game ${savedProgressCount === 1 ? 'save' : 'saves'} synced to your account.`}
+              </p>
             </form>
           </div>
 
@@ -318,6 +317,86 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span>{isMuted ? 'Muted' : 'Sound On'}</span>
             </button>
           </div>
+
+          {/* Library Backup & Restore (.json) */}
+          {(onExportBackup || onImportBackup) && (
+            <div className="p-4 bg-[#1e1632] rounded-xl border border-purple-500/30 space-y-3">
+              <div>
+                <div className="text-sm font-bold text-white flex items-center gap-2">
+                  <FileJson className="w-4 h-4 text-purple-300" />
+                  <span>Library Backup & Restore</span>
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  Save your custom games, favorites, folders, recents, liked songs, playlists & Lite preset as a .json file.
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {onExportBackup && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playSelect();
+                      onExportBackup();
+                      setBackupMessage({ type: 'ok', text: 'Backup downloaded as amethyst-backup.json!' });
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Backup (.json)</span>
+                  </button>
+                )}
+
+                {onImportBackup && (
+                  <>
+                    <input
+                      ref={backupInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setBackupMessage(null);
+                        try {
+                          const text = await file.text();
+                          const result = onImportBackup(text);
+                          sounds.playSelect();
+                          setBackupMessage({ type: 'ok', text: result.summary });
+                        } catch (err: any) {
+                          sounds.playBack();
+                          setBackupMessage({
+                            type: 'err',
+                            text: err?.message || 'Could not import backup file.',
+                          });
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => backupInputRef.current?.click()}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#252d40] hover:bg-[#313c54] border border-slate-600 text-slate-200 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-purple-300" />
+                      <span>Import Backup (.json)</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {backupMessage && (
+                <p
+                  className={`text-[11px] font-semibold flex items-center gap-1 ${
+                    backupMessage.type === 'ok' ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  {backupMessage.type === 'ok' && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{backupMessage.text}</span>
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Clear Custom Games Only */}
           <div className="p-4 bg-[#1e1632] rounded-xl border border-slate-700/60 flex items-center justify-between">

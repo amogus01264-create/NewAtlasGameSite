@@ -85,12 +85,69 @@
         "timestamp": { "type": "string", "description": "Timestamp" }
       },
       "required": ["id", "streamId", "sender", "text", "timestamp"]
+    },
+    "FollowRelation": {
+      "title": "FollowRelation",
+      "description": "One-way follow link between two registered player accounts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Composite key follower_target in lowercase" },
+        "follower": { "type": "string", "description": "Lowercase username of the follower" },
+        "followerDisplay": { "type": "string", "description": "Display gamertag of the follower" },
+        "followerPic": { "type": "string", "description": "Avatar of the follower" },
+        "target": { "type": "string", "description": "Lowercase username of the followed player" },
+        "targetDisplay": { "type": "string", "description": "Display gamertag of the followed player" },
+        "targetPic": { "type": "string", "description": "Avatar of the followed player" },
+        "createdAt": { "type": "string", "description": "ISO timestamp when followed" }
+      },
+      "required": ["id", "follower", "target", "createdAt"]
+    },
+    "GameProgress": {
+      "title": "GameProgress",
+      "description": "Per-account saved game progress, checkpoint note, play count, and optional same-origin browser save snapshot",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "description": "Original game ID" },
+        "title": { "type": "string", "description": "Game title" },
+        "playedCount": { "type": "number", "description": "Total times launched on this account" },
+        "lastPlayed": { "type": "string", "description": "ISO timestamp of latest play session" },
+        "progressLabel": { "type": "string", "description": "Short checkpoint label such as level or score" },
+        "note": { "type": "string", "description": "Optional player progress note" },
+        "saveData": { "type": "string", "description": "Optional bounded same-origin localStorage save snapshot" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of latest save" }
+      },
+      "required": ["gameId", "title", "playedCount", "updatedAt"]
+    },
+    "AccountLibrary": {
+      "title": "AccountLibrary",
+      "description": "Account-synced favorites, hidden games, recently played list, and custom game folders",
+      "type": "object",
+      "properties": {
+        "favorites": { "type": "object", "description": "Map of favorited game metadata keyed by game ID" },
+        "hidden": { "type": "object", "description": "Map of hidden game metadata keyed by game ID" },
+        "recentGames": { "type": "array", "description": "Bounded list of up to 12 recently played games" },
+        "collections": { "type": "array", "description": "Bounded list of up to 24 custom game folders" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of latest library sync" }
+      },
+      "required": ["updatedAt"]
     }
   },
   "firestore": {
     "/accounts/{username}": {
       "schema": "UserAccount",
       "description": "User accounts indexed by lowercase username"
+    },
+    "/accounts/{username}/gameProgress/{gameId}": {
+      "schema": "GameProgress",
+      "description": "Per-account saved game progress and checkpoint snapshots"
+    },
+    "/accounts/{username}/library/{docId}": {
+      "schema": "AccountLibrary",
+      "description": "Account-synced library state (state doc)"
+    },
+    "/follows/{followId}": {
+      "schema": "FollowRelation",
+      "description": "One-way follow relationships between players"
     },
     "/friends/{friendId}": {
       "schema": "Friend",
