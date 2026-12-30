@@ -45,7 +45,7 @@ import {
   LIBRARY_UPDATED_EVENT,
 } from '../services/qolService';
 
-type SourceTab = 'all' | CatalogSourceId | 'favorites' | 'hidden' | `folder:${string}`;
+type SourceTab = 'all' | 'amethyst' | CatalogSourceId | 'favorites' | 'hidden' | `folder:${string}`;
 
 function openGameInAboutBlank(game: CustomGame): boolean {
   if (typeof window === 'undefined') return false;
@@ -331,6 +331,19 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
     [games, catalogItems, visibleNotHidden]
   );
 
+  const amethystList = useMemo(
+    () =>
+      visibleNotHidden(
+        games.filter(
+          (g) => g.source === 'preset' || g.sourceName === 'Amethyst' || (g.isPreset && !g.source)
+        )
+      ).sort((a, b) => {
+        if (Boolean(a.popular) !== Boolean(b.popular)) return a.popular ? -1 : 1;
+        return a.title.localeCompare(b.title);
+      }),
+    [games, visibleNotHidden]
+  );
+
   const truffledList = useMemo(
     () => visibleNotHidden(getGamesForSource('truffled', catalogItems)),
     [catalogItems, visibleNotHidden]
@@ -371,6 +384,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
 
   const sourceTabs: { id: SourceTab; label: string; count: number; folderId?: string }[] = [
     { id: 'all', label: 'All Games', count: allGamesList.length },
+    { id: 'amethyst', label: 'Amethyst', count: amethystList.length },
     { id: 'truffled', label: 'Truffled', count: truffledList.length },
     { id: 'gnmath', label: 'GN-Math', count: gnmathList.length },
     { id: 'selenite', label: 'Selenite', count: seleniteList.length },
@@ -394,6 +408,8 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
       return col ? col.games.filter((g) => !hiddenMap[g.id]) : [];
     }
     switch (activeSourceTab) {
+      case 'amethyst':
+        return amethystList;
       case 'truffled':
         return truffledList;
       case 'gnmath':
@@ -415,6 +431,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
     collections,
     hiddenMap,
     allGamesList,
+    amethystList,
     truffledList,
     gnmathList,
     seleniteList,
@@ -573,7 +590,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
         </form>
       )}
 
-      {/* Source Tabs (All Games, Truffled, GN-Math, Selenite, 3kh0, Favorites, Custom Folders, Hidden) */}
+      {/* Source Tabs (All Games, Amethyst, Truffled, GN-Math, Selenite, 3kh0, Favorites, Custom Folders, Hidden) */}
       <div className="flex items-center gap-1.5 p-1.5 mb-4 bg-[#140f20] border border-[#2c2142] rounded-xl overflow-x-auto no-scrollbar">
         {sourceTabs.map((tab) => {
           const isActive = activeSourceTab === tab.id;
@@ -718,7 +735,7 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
       )}
 
       {/* Loading Indicator for Catalog Sources */}
-      {catalogLoading && catalogItems.length === 0 && activeSourceTab !== 'favorites' && activeSourceTab !== 'hidden' && !activeSourceTab.startsWith('folder:') && (
+      {catalogLoading && catalogItems.length === 0 && activeSourceTab !== 'amethyst' && activeSourceTab !== 'favorites' && activeSourceTab !== 'hidden' && !activeSourceTab.startsWith('folder:') && (
         <div className="mb-6 p-4 rounded-xl bg-[#161124] border border-[#2f2447] flex items-center gap-3 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 text-purple-400 animate-spin shrink-0" />
           <span>Loading live catalogs from Truffled, GN-Math, Selenite, and 3kh0...</span>
@@ -865,6 +882,12 @@ export const GamesScreen: React.FC<GamesScreenProps> = ({
                       <span className="truncate text-purple-300/80">
                         {game.sourceName || (game.isPreset ? 'Amethyst' : 'Custom')}
                       </span>
+                      {game.requiresOwnFiles && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate text-amber-300/90 font-medium">BYO Files</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

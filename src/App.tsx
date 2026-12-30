@@ -104,7 +104,9 @@ import {
   sanitizeAvatarUrl,
 } from './services/userService';
 
-export const PRESET_GAMES: CustomGame[] = [
+import { AMETHYST_WEB_PORTS } from './data/amethystGames';
+
+const TRUFFLED_PRESET_GAMES: CustomGame[] = [
   {
     id: 'game-boir',
     title: 'The Binding of Isaac: Repentance',
@@ -164,6 +166,11 @@ export const PRESET_GAMES: CustomGame[] = [
     sourceName: 'Truffled',
     popular: true,
   },
+];
+
+export const PRESET_GAMES: CustomGame[] = [
+  ...TRUFFLED_PRESET_GAMES,
+  ...AMETHYST_WEB_PORTS,
 ];
 
 export const isGamePreset = (game: CustomGame): boolean => {

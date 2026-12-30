@@ -685,7 +685,7 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
       {/* Sandboxed Game Container */}
       <div className="relative flex-1 w-full h-full bg-black overflow-hidden flex flex-col">
         {/* Fast Loading Splash */}
-        {isLoading && (
+        {isLoading && !(game.launchMode === 'popout' && !isLocalFile) && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#090d16] text-white p-6 select-none transition-opacity duration-300">
             <div className="relative mb-4">
               <div className="w-14 h-14 rounded-2xl bg-purple-950/10 border border-purple-500/30 flex items-center justify-center animate-pulse">
@@ -720,29 +720,71 @@ export const GameRunnerModal: React.FC<GameRunnerModalProps> = ({
           </div>
         )}
 
-        <iframe
-          ref={iframeRef}
-          key={`${key}-${useProxy ? 'proxy' : 'direct'}`}
-          src={currentIframeSrc}
-          title={game.title}
-          className={`w-full h-full border-0 flex-1 transition-[filter] duration-200 ${
-            isPaused ? 'blur-md brightness-50 pointer-events-none' : ''
-          }`}
-          // @ts-ignore: loading attribute on iframe is supported in modern browsers
-          loading="eager"
-          onLoad={() => {
-            setIsLoading(false);
-            setFrameSameOrigin(isIframeSameOrigin(iframeRef.current));
-            if (isGameMuted) applyIframeMute(true);
-          }}
-          sandbox={
-            isLocalFile
-              ? undefined
-              : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals'
-          }
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; gamepad; focus-without-user-activation; cross-origin-isolated"
-          allowFullScreen
-        />
+        {game.launchMode === 'popout' && !isLocalFile ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#130f20] to-[#0b0812]">
+            {game.thumbnail && (
+              <img
+                src={game.thumbnail}
+                alt={game.title}
+                className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl object-cover border border-purple-500/40 shadow-2xl mb-5"
+              />
+            )}
+            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight mb-2">
+              {game.title}
+            </h2>
+            {game.description && (
+              <p className="text-xs sm:text-sm text-slate-300 max-w-md mb-5 leading-relaxed">
+                {game.description}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <a
+                href={game.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => sounds.playLaunch()}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#8b5cf6] hover:bg-violet-500 text-white text-sm font-bold shadow-lg shadow-violet-900/40 transition-colors cursor-pointer"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>Launch in New Tab</span>
+              </a>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 py-3 rounded-xl bg-[#1e1730] hover:bg-[#2a2042] border border-purple-700/50 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Back to Library
+              </button>
+            </div>
+            <p className="mt-4 text-[11px] text-slate-400">
+              This host does not allow embedding inside another page, so it opens directly in its own browser tab.
+            </p>
+          </div>
+        ) : (
+          <iframe
+            ref={iframeRef}
+            key={`${key}-${useProxy ? 'proxy' : 'direct'}`}
+            src={currentIframeSrc}
+            title={game.title}
+            className={`w-full h-full border-0 flex-1 transition-[filter] duration-200 ${
+              isPaused ? 'blur-md brightness-50 pointer-events-none' : ''
+            }`}
+            // @ts-ignore: loading attribute on iframe is supported in modern browsers
+            loading="eager"
+            onLoad={() => {
+              setIsLoading(false);
+              setFrameSameOrigin(isIframeSameOrigin(iframeRef.current));
+              if (isGameMuted) applyIframeMute(true);
+            }}
+            sandbox={
+              isLocalFile
+                ? undefined
+                : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals'
+            }
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; gamepad; focus-without-user-activation; cross-origin-isolated"
+            allowFullScreen
+          />
+        )}
 
         {/* Pause Overlay (Shift+P) */}
         {isPaused && (

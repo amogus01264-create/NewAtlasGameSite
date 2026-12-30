@@ -24,6 +24,7 @@ export interface CustomGame {
   displayKey?: string;
   originalTitle?: string;
   fallbackThumbnail?: string;
+  requiresOwnFiles?: boolean;
 }
 
 export interface CatalogSourceSummary {
